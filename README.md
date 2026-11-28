@@ -4,10 +4,10 @@
 
 <p align="center">
     <a href="https://github.com/xenok69/TimeMachine/commits">
-        <img src="https://img.shields.io/github/last-commit/xenok69/TimeMachine?style=for-the-badge&labelColor=00FF41&color=00FF41&logo=git&logoColor=1E1E1E&label=commit" alt="Last commit"/>
+        <img src="https://img.shields.io/github/last-commit/xenok69/TimeMachine?style=for-the-badge&labelColor=8FD99A&color=8FD99A&logo=git&logoColor=1E1E1E&label=commit&v=2" alt="Last commit"/>
     </a>
-    <a href="https://github.com/xenok69/TimeMachine/stargazers">
-        <img src="https://img.shields.io/github/stars/xenok69/TimeMachine?style=for-the-badge&labelColor=00FF41&color=00FF41&logo=github&logoColor=1E1E1E&label=commit" alt="GitHub stars"/>
+    <a href="https://github.com/xenok69/TimeMachine/commits">
+        <img src="https://img.shields.io/github/commit-activity/t/xenok69/TimeMachine?style=for-the-badge&labelColor=8FD99A&color=8FD99A&logo=github&logoColor=1E1E1E&label=commits&v=2" alt="Total commits"/>
     </a>
 </p>
 

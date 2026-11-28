@@ -1,4 +1,6 @@
-﻿from pathlib import Path
+﻿"""Settings view."""
+
+from pathlib import Path
 
 from textual.app import ComposeResult
 from textual.containers import Horizontal, VerticalScroll

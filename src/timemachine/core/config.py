@@ -1,4 +1,6 @@
-﻿import configparser
+﻿"""Loads and saves the game and backup folders in config.ini."""
+
+import configparser
 import locale
 import os
 from dataclasses import dataclass
@@ -28,6 +30,7 @@ def save_config(path: Path, config: Config) -> None:
     with open(path, "w", encoding="utf-8") as file:
         parser.write(file)
 
+#>> Returns (config, warning message or None)
 def load_config(path: Path) -> tuple[Config, str | None]:
     if not path.exists():
         config = default_config()

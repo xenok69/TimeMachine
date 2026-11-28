@@ -1,4 +1,6 @@
-﻿from textual.app import ComposeResult
+﻿"""Pop-up dialogs."""
+
+from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, VerticalScroll
 from textual.screen import ModalScreen
@@ -64,6 +66,7 @@ class ConfirmScreen(ModalScreen[bool]):
     def action_cancel(self) -> None:
         self.dismiss(False)
 
+#>> Result: (new name, note), or None if cancelled
 class EditScreen(ModalScreen[tuple[str, str] | None]):
     BINDINGS = [Binding("escape", "cancel", "Cancel")]
 
@@ -82,7 +85,6 @@ class EditScreen(ModalScreen[tuple[str, str] | None]):
             yield Input(
                 self.note,
                 placeholder=f"Optional, up to {NOTE_LIMIT} characters",
-                # No limit (0) for a longer note written by hand: it is not cut off.
                 max_length=NOTE_LIMIT if len(self.note) <= NOTE_LIMIT else 0,
                 id="edit-note",
                 compact=True,
@@ -145,6 +147,7 @@ class FiltersScreen(ModalScreen[Filters | None]):
     def action_cancel(self) -> None:
         self.dismiss(None)
 
+#>> Result: "restore" or "keep" (the button id), or None to decide later
 class RecoveryScreen(ModalScreen[str | None]):
     BINDINGS = [Binding("escape", "later", "Later")]
     AUTO_FOCUS = "#dialog"

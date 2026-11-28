@@ -1,4 +1,6 @@
-﻿from textual.app import ComposeResult
+﻿"""Create backup view."""
+
+from textual.app import ComposeResult
 from textual.containers import Horizontal, VerticalScroll
 from textual.message import Message
 from textual.widgets import Button, Input, Label, Static

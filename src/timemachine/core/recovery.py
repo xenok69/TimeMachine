@@ -1,4 +1,6 @@
-﻿import datetime
+﻿"""Cleans up after interrupted operations."""
+
+import datetime
 import os
 import re
 import stat
@@ -14,12 +16,14 @@ from .errors import BackupError
 _PREVIOUS = ".tm-prev"
 _STAGING = re.compile(re.escape(_TEMP_PREFIX) + "[0-9a-f]{8}")
 
+#>> Call this as: log(message)
 Log = Callable[[str], None]
 
 
 @dataclass(frozen=True)
 class Interrupted:
     folder: Path
+    #>> (save file name, modified time of its .tm-prev copy)
     files: tuple[tuple[str, datetime.datetime], ...]
 
 def pending(folder: Path) -> Interrupted | None:

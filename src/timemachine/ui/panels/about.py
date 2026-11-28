@@ -1,4 +1,6 @@
-﻿from textual.app import ComposeResult
+﻿"""About view."""
+
+from textual.app import ComposeResult
 from textual.containers import VerticalScroll
 from textual.widgets import Markdown
 

@@ -1,4 +1,6 @@
-﻿from textual.theme import Theme
+﻿"""The Time Machine colour theme."""
+
+from textual.theme import Theme
 
 THEME = Theme(
     name="timemachine",

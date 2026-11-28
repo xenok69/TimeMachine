@@ -1,4 +1,6 @@
-﻿import json
+﻿"""Reads and writes the note of a backup."""
+
+import json
 import os
 import uuid
 from pathlib import Path

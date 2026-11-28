@@ -1,4 +1,6 @@
-﻿import hashlib
+﻿"""Finds the backups that match the current game saves."""
+
+import hashlib
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -8,8 +10,10 @@ from .config import Config
 
 FILE_LOCK = threading.Lock()
 _COMPARED = SAVE_FILES + ("CCPlatformerSave.dat",)
+#>> One (size, mtime_ns) per compared file, None if the file is absent
 _State = tuple[tuple[int, int] | None, ...]
 
+#>> stop() returns True to cancel; the result holds backup names
 def current_backups(
     config: Config,
     backups: list[Backup],

@@ -1,4 +1,6 @@
-﻿from rich.text import Text
+﻿"""Backups view: the table, details and action buttons."""
+
+from rich.text import Text
 from textual import events
 from textual.app import App, ComposeResult
 from textual.binding import Binding
@@ -44,6 +46,7 @@ class BackupsPanel(Vertical):
     ]
 
     class LoadRequested(Message):
+        #>> missing: save file names the backup lacks
         def __init__(self, name: str, missing: tuple[str, ...] = ()) -> None:
             super().__init__()
             self.name = name
@@ -70,9 +73,12 @@ class BackupsPanel(Vertical):
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
+        #>> Every backup, including the filtered out ones
         self._all: list[Backup] = []
         self._filters = Filters()
+        #>> Visible backups by name
         self._backups: dict[str, Backup] = {}
+        #>> Names of the backups that match the game saves
         self._current: set[str] = set()
 
     def compose(self) -> ComposeResult:
@@ -82,7 +88,6 @@ class BackupsPanel(Vertical):
             yield Button("Load", id="load", variant="success", compact=True)
             yield Button("Edit", id="edit", compact=True)
             yield Button("Delete", id="delete", variant="warning", compact=True)
-        # Narrow buttons leave room for the count of hidden backups.
         with Horizontal(classes="buttons narrow"):
             yield Button("Delete all", id="delete-all", variant="error", compact=True)
             yield Button("Refresh", id="refresh", compact=True)
@@ -134,6 +139,7 @@ class BackupsPanel(Vertical):
             table.move_cursor(row=table.get_row_index(previous))
         self._update_details()
 
+    #>> names: backups that match the game saves
     def mark_current(self, names: set[str]) -> None:
         self._current = set(names)
         table = self.query_one(DataTable)
@@ -164,7 +170,6 @@ class BackupsPanel(Vertical):
         self.query_one("#load", Button).disabled = not (backup and backup.loadable)
         self.query_one("#edit", Button).disabled = backup is None
         self.query_one("#delete", Button).disabled = backup is None
-        # Delete all takes the hidden ones too.
         self.query_one("#delete-all", Button).disabled = not self._all
 
     def on_resize(self, event: events.Resize) -> None:

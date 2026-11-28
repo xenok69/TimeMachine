@@ -1,4 +1,6 @@
-﻿import tomllib
+﻿"""Time Machine package; reads the version from pyproject.toml."""
+
+import tomllib
 from pathlib import Path
 
 def get_version_from_pyproject() -> str:

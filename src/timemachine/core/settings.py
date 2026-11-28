@@ -1,4 +1,6 @@
-﻿import json
+﻿"""Loads and saves the backup list filters."""
+
+import json
 from dataclasses import dataclass, fields, asdict
 from pathlib import Path
 
@@ -24,7 +26,7 @@ def kind_of(backup: Backup) -> str:
 class Filters:
     yours: bool = True
     safety: bool = False
-    incomplete: bool = False
+    incomplete: bool = True
 
     def allows(self, backup: Backup) -> bool:
         return getattr(self, kind_of(backup))
@@ -41,4 +43,4 @@ def load_filters(path: Path) -> Filters:
 
 def save_filters(path: Path, filters: Filters) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"show": asdict(filters)}, indent=2), encoding="utf-8-sig")
+    path.write_text(json.dumps({"show": asdict(filters)}, indent=2), encoding="utf-8")

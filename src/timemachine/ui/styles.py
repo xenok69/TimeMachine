@@ -1,4 +1,6 @@
-﻿from rich.style import Style
+﻿"""Text styles taken from the active theme."""
+
+from rich.style import Style
 from textual.app import App
 from textual.color import Color
 

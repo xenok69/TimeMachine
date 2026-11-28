@@ -1,4 +1,6 @@
-﻿import asyncio
+﻿"""Main application: layout, navigation and running operations."""
+
+import asyncio
 import datetime
 from collections.abc import Callable
 from pathlib import Path
@@ -67,6 +69,7 @@ class TimeMachineApp(App):
     def __init__(
             self,
             config_path: Path,
+            #>> game_check() returns True while Geometry Dash is running
             game_check: Callable[[], bool] = is_game_running,
     ) -> None:
         super().__init__()
@@ -76,11 +79,8 @@ class TimeMachineApp(App):
         self.config: Config = default_config()
         self.busy = False
         self.recovering = False
+        #>> Every log message, oldest first
         self.history: list[str] = []
-
-    #=========================<< >>=========================#
-    # LAYOUT
-    #=========================<< >>=========================#
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="topbar"):
@@ -169,13 +169,10 @@ class TimeMachineApp(App):
         if not worker.is_cancelled:
             self.call_from_thread(self._compared, worker, config, names)
 
+    #>> names: backups that match the game saves
     def _compared(self, worker: Worker, config: Config, names: set[str]) -> None:
         if not worker.is_cancelled and config == self.config:
             self.query_one(BackupsPanel).mark_current(names)
-
-    #=========================<< >>=========================#
-    # RECOVERY
-    #=========================<< >>=========================#
 
     @work(group="recovery")
     async def check_recovery(self) -> None:
@@ -226,10 +223,6 @@ class TimeMachineApp(App):
         if worker:
             await worker.wait()
 
-    #=========================<< >>=========================#
-    # NAVIGATION
-    #=========================<< >>=========================#
-
     def action_view(self, view: str) -> None:
         if len(self.screen_stack) > 1:
             return
@@ -271,10 +264,6 @@ class TimeMachineApp(App):
             self.report("Files are being copied. Wait for it to finish.", "warning")
             return
         self.exit()
-
-    #=========================<< >>=========================#
-    # REQUESTS FROM PANELS
-    #=========================<< >>=========================#
 
     @work(exclusive=True, group="ask")
     async def on_create_panel_requested(self, message: CreatePanel.Requested) -> None:
@@ -470,10 +459,7 @@ class TimeMachineApp(App):
     def on_settings_panel_rejected(self, message: SettingsPanel.Rejected) -> None:
         self.report(message.reason)
 
-    #=========================<< >>=========================#
-    # RUNNING OPERATIONS
-    #=========================<< >>=========================#
-
+    #>> operation(progress) does the work; success(its result) returns the log message
     def run_operation(
         self,
         title: str,
@@ -493,6 +479,7 @@ class TimeMachineApp(App):
         self.write_log(f"{title}...")
         return self._operate(operation, success)
 
+    #>> Same callables as in run_operation
     @work(thread=True, group="operation")
     def _operate(self, operation, success) -> None:
         def progress(done: int, total: int, message: str) -> None:
@@ -503,7 +490,7 @@ class TimeMachineApp(App):
                 message = success(operation(progress))
         except BackupError as error:
             self.call_from_thread(self._finished, str(error), False)
-        except Exception as error:  # never leave the app stuck as busy
+        except Exception as error:
             self.call_from_thread(self._finished, f"Unexpected error: {error!r}", False)
         else:
             self.call_from_thread(self._finished, message, True)

@@ -1,0 +1,63 @@
+"""Tests for the entry points."""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import textual
+
+from timemachine.__main__ import default_config_path, main
+
+
+def test_version(capsys):
+    #>> Act #>>> Assert
+    with pytest.raises(SystemExit) as stop:
+        main(["--version"])
+    assert stop.value.code == 0
+    assert "2.0.0" in capsys.readouterr().out
+
+
+def test_config_lives_in_the_project_folder():
+    #>> Act
+    config_path = default_config_path()
+
+    #>>> Assert
+    assert (config_path.parent / "pyproject.toml").is_file()
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run_main(tmp_path, packages: str):
+    return subprocess.run(
+        [sys.executable, "-S", str(ROOT / "main.py"), "--version"],
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONPATH": packages},
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_plain_python_can_run_main_py(tmp_path):
+    #> Arrange
+    packages = Path(textual.__file__).parents[1]
+    folders = [packages, packages / "win32", packages / "win32" / "lib"]
+
+    #>> Act
+    result = run_main(tmp_path, os.pathsep.join(map(str, folders)))
+
+    #>>> Assert
+    assert result.returncode == 0, result.stderr
+    assert "2.0.0" in result.stdout
+
+
+def test_main_py_explains_a_missing_dependency(tmp_path):
+    #>> Act
+    result = run_main(tmp_path, "")
+
+    #>>> Assert
+    assert result.returncode == 1
+    assert "uv run timemachine" in result.stderr
+    assert "Traceback" not in result.stderr

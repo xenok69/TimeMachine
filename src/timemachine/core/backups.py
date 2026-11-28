@@ -1,4 +1,6 @@
-﻿import datetime
+﻿"""Lists, creates, loads, edits and deletes backups."""
+
+import datetime
 import os
 import shutil
 import stat
@@ -38,7 +40,9 @@ class Backup:
     path: Path
     modified: datetime.datetime
     size: int
+    #>> File names: save files with content
     present: tuple[str, ...]
+    #>> File names: save files that are 0 bytes
     empty: tuple[str, ...] = ()
     note: str = ""
 
@@ -84,6 +88,7 @@ def reject_safety_name(name: str) -> None:
 def backup_exists(config: Config, name: str) -> bool:
     return (config.backup_dir / validate_name(name)).exists()
 
+#>> warn(message) reports folders and notes that could not be read
 def list_backups(config: Config, warn: Callable[[str], None] | None = None) -> list[Backup]:
     try:
         if not stat.S_ISDIR(config.backup_dir.stat().st_mode):
@@ -205,12 +210,11 @@ def delete_all_backups(config: Config, progress: Progress | None = None) -> int:
         step(f"Recycled {backup.name}")
     return len(found)
 
-# ===== HELPERS ===== #
-
 def _reason(error: OSError) -> str:
     reason = error.strerror or str(error)
     return f"{reason} ({error.filename})" if error.filename else reason
 
+#>> Returns step(message), which counts one more file or backup done
 def _stepper(progress: Progress | None, total: int) -> Callable[[str], None]:
     done = 0
     def step(message: str) -> None:
@@ -288,6 +292,7 @@ def _find(config: Config, name: str) -> Backup:
             return backup
     raise BackupError(f"There is no backup called {name!r} in {config.backup_dir}")
 
+#>> step(message) is called after each recycled file
 def _recycle(backup: Backup, step: Callable[[str], None]) -> bool:
     files = backup.present + backup.empty
     try:
@@ -343,6 +348,7 @@ def _temp_folder(parent: Path) -> Path:
         raise BackupError(f"Could not write to {parent}: {_reason(error)}") from error
     return folder
 
+#>> names: file names; step(message) is called after each copy
 def _copy(source: Path, destination: Path, names: Iterable[str], step) -> None:
     for name in names:
         try:
@@ -351,6 +357,7 @@ def _copy(source: Path, destination: Path, names: Iterable[str], step) -> None:
             raise BackupError(f"Could not copy {name}: {_reason(error)}") from error
         step(f"Copied {name}")
 
+#>> names: file names; step(message) is called after each copy
 def _copy_to_new_folder(source: Path, target: Path, names: Iterable[str], step) -> None:
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -365,6 +372,7 @@ def _copy_to_new_folder(source: Path, target: Path, names: Iterable[str], step) 
     finally:
         shutil.rmtree(staging, ignore_errors=True)
 
+#>> names: file names to move in; remove: file names to take away
 def _swap_in(
         staging: Path,
         destination: Path,

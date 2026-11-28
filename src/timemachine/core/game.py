@@ -1,4 +1,6 @@
-﻿import subprocess
+﻿"""Checks whether Geometry Dash is running."""
+
+import subprocess
 import sys
 
 PROCESS_NAME = "GeometryDash.exe"

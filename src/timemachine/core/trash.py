@@ -1,4 +1,6 @@
-﻿import os
+﻿"""Moves files to the Recycle Bin without ever deleting them for good."""
+
+import os
 import sys
 from pathlib import Path
 
@@ -74,6 +76,7 @@ def supports_recycle_bin(path: Path) -> bool:
     except OSError:
         return False
 
+#>> Returns (Windows drive type, volume GUID)
 def _volume(path: str) -> tuple[int, str]:
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     mount = ctypes.create_unicode_buffer(len(path) + 2)
@@ -85,6 +88,7 @@ def _volume(path: str) -> tuple[int, str]:
         raise ctypes.WinError(ctypes.get_last_error())
     return drive_type, name.value[name.value.index("{") : name.value.index("}") + 1]
 
+#>> Returns the stored value (int or str), or None if it is missing
 def _registry_value(root: int, key: str, name: str):
     try:
         with winreg.OpenKey(root, key) as handle:

@@ -1,10 +1,12 @@
 ﻿"""Time Machine package; reads the version from pyproject.toml."""
 
 import tomllib
+import sys
 from pathlib import Path
 
 def get_version_from_pyproject() -> str:
-    pyproject = Path(__file__).resolve().parents[2] / "pyproject.toml"
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
+    pyproject = base / "pyproject.toml"
     if not pyproject.is_file():
         return "failed to load version"
     try:

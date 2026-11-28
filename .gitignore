@@ -6,4 +6,7 @@ config.ini
 config.ini.bak
 /settings.json
 
+build/
+TimeMachine.spec
+
 .idea/

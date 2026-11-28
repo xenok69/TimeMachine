@@ -1,0 +1,160 @@
+﻿Screen {
+    background: $background;
+}
+
+#topbar {
+    height: 3;
+    padding: 1 2;
+}
+
+#brand {
+    width: 24;
+    color: $accent;
+}
+
+#progress {
+    width: 1fr;
+}
+
+#progress Bar {
+    width: 1fr;
+}
+
+#status {
+    width: 34;
+    padding-left: 2;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+#topbar.failed #status {
+    color: $error;
+    text-style: bold;
+}
+
+#body {
+    height: 1fr;
+    padding: 0 1;
+}
+
+#menu, #views, #log {
+    background: $background;
+    border: round $secondary;
+    border-title-align: right;
+    border-title-color: $foreground-muted;
+}
+
+#menu:focus, #views:focus-within, #log:focus {
+    border: round $primary;
+    border-title-color: $foreground;
+    border-title-style: bold;
+}
+
+#menu {
+    width: 19;
+    height: 1fr;
+    padding: 0 1;
+}
+
+#main {
+    width: 1fr;
+    margin-left: 1;
+}
+
+#views {
+    height: 2fr;
+    min-height: 11;
+}
+
+#views > * {
+    height: 1fr;
+    padding: 0 1;
+}
+
+#log {
+    height: 1fr;
+    min-height: 5;
+    padding: 0 1;
+}
+
+.hint {
+    color: $foreground-muted;
+    margin-top: 1;
+    height: auto;
+}
+
+.spaced {
+    margin-top: 1;
+}
+
+.field-row {
+    height: 1;
+    margin-top: 1;
+}
+
+.field-row Input {
+    width: 1fr;
+    margin-right: 2;
+}
+
+.buttons {
+    height: 1;
+    margin-top: 1;
+}
+
+.buttons Button {
+    margin-right: 1;
+    min-width: 10;
+}
+
+#backup-table {
+    height: 1fr;
+    min-height: 3;
+    background: $background;
+}
+
+#backups .hint {
+    margin-top: 0;
+    height: 1;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+#backups .buttons {
+    margin-top: 0;
+}
+
+#backups .narrow Button {
+    min-width: 0;
+}
+
+#backups #hidden {
+    width: 1fr;
+}
+
+ConfirmScreen, EditScreen, FiltersScreen, RecoveryScreen {
+    align: center middle;
+    background: $background 70%;
+}
+
+#dialog {
+    width: 70;
+    max-width: 95%;
+    height: auto;
+    max-height: 90%;
+    padding: 1 2;
+    background: $surface;
+    border: round $warning;
+}
+
+#message {
+    width: 1fr;
+}
+
+#dialog Input {
+    margin-top: 1;
+}
+
+#dialog .buttons {
+    align-horizontal: right;
+}

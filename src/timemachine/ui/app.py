@@ -52,7 +52,7 @@ VIEWS = {
     "settings": "Settings",
     "about": "About",
 }
-DEFAULT_THEME = "catppuccin-mocha"
+DEFAULT_THEME = "onyx"
 
 class TimeMachineApp(App):
     CSS_PATH = "app.tcss"

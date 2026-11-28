@@ -15,6 +15,7 @@ from ..styles import theme_style
 
 _OTHER_COLUMNS = 39
 _STATUS_WIDTH = 7
+_NOTE_MIN = 4
 
 
 def format_size(size: int) -> str:
@@ -123,16 +124,20 @@ class BackupsPanel(Vertical):
         table.clear(columns=True)
 
         longest = max((Text(b.name).cell_len for b in visible), default=0)
-        name_width = max(10, min(longest, table.size.width - _OTHER_COLUMNS))
+        spare = table.size.width - _OTHER_COLUMNS - 2
+        name_width = max(10, min(longest, spare - _NOTE_MIN))
+        note_width = max(_NOTE_MIN, spare - name_width)
         table.add_column("Name", width=name_width)
         table.add_columns("Saved", "Size")
         table.add_column("Status", width=_STATUS_WIDTH, key="status")
+        table.add_column("Note", width=note_width)
         for backup in visible:
             table.add_row(
                 Text(backup.name, no_wrap=True, overflow="ellipsis"),
                 backup.modified.strftime("%Y-%m-%d %H:%M"),
                 format_size(backup.size),
                 status_of(self.app, backup, backup.name in self._current),
+                Text(backup.note, no_wrap=True, overflow="ellipsis"),
                 key=backup.name,
             )
         if previous in self._backups:
@@ -157,12 +162,8 @@ class BackupsPanel(Vertical):
             text = f"Missing: {', '.join(backup.missing)}"
             if not backup.loadable:
                 text = f"Cannot be loaded. {text}"
-            if backup.note:
-                text = f"{text}  Note: {backup.note}"
-        elif backup.note:
-            text = f"Note: {backup.note}"
         else:
-            text = backup.name
+            text = ""
         self.query_one("#details", Static).update(text)
         hidden = self.query_one("#hidden", Static)
         hidden.update(f"{self.hidden_count} hidden by filters")

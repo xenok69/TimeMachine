@@ -3,16 +3,16 @@
 from textual.theme import Theme
 
 THEME = Theme(
-    name="timemachine",
-    primary="#c792ea",
-    secondary="#6c5a99",
-    accent="#5dfdcb",
-    foreground="#e4e4ef",
-    background="#0b1a30",
-    surface="#10233d",
-    panel="#182e4c",
-    success="#5dfdcb",
-    warning="#e5c07b",
-    error="#ff7b86",
+    name="onyx",
+    primary="#ff6868",
+    secondary="#7f3434",
+    accent="#ff6868",
+    foreground="#e0e0e0",
+    background="#0f0f0f",
+    surface="#1e1e1e",
+    panel="#282828",
+    success="#68ff95",
+    warning="#ffc568",
+    error="#ff6868",
     dark=True,
 )

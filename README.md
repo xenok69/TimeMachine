@@ -41,6 +41,20 @@ A fan project, not affiliated with RobTop Games.
 
 ### .exe Installment
 
-
+1. Download the latest .exe version from [releases](https://github.com/xenok69/TimeMachine/releases/).
+2. Open it and enjoy <3
 
 ### From source
+
+#### Using 'uv'
+
+1. To build the main project from source, download the entire repo
+2. Make sure [uv](https://docs.astral.sh/uv/getting-started/installation/) is installed.
+3. Open the repo in a terminal and run `uv run timemachine`.
+
+---
+
+#### Normal Python
+
+1. To build the main project from source, download the entire repo
+2. Open the repo in a terminal and run `python main.py`.

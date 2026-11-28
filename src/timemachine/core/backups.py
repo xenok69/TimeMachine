@@ -3,10 +3,8 @@ import os
 import shutil
 import stat
 import uuid
-from asyncio.staggered import staggered_race
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
-from locale import currency
 from pathlib import Path
 
 from . import notes, trash
@@ -24,7 +22,7 @@ OPTIONAL_FILES = ("musiclibrary.dat", "CCPlatformerSave.dat")
 ALL_FILES = SAVE_FILES + OPTIONAL_FILES
 SAFETY_PREFIX = "pre-restore "
 
-_DROPPED_WHEN_GONE = ("CCPlatformerSave.dat")
+_DROPPED_WHEN_GONE = ("CCPlatformerSave.dat",)
 _TEMP_PREFIX = ".tm-"
 _INVALID_CHARS = '<>:"/\\|?*'
 _RESERVED = {"CON", "PRN", "AUX", "NUL"} | {
@@ -77,6 +75,12 @@ def validate_name(name: str) -> str:
         raise BackupError(f"Names cannot start with {_TEMP_PREFIX}")
     return name
 
+def reject_safety_name(name: str) -> None:
+    if _has_safety_prefix(name):
+        raise BackupError(
+            f"Names cannot start with '{SAFETY_PREFIX}', which marks safety backups"
+        )
+
 def backup_exists(config: Config, name: str) -> bool:
     return (config.backup_dir / validate_name(name)).exists()
 
@@ -100,10 +104,10 @@ def list_backups(config: Config, warn: Callable[[str], None] | None = None) -> l
     return sorted(found, key=lambda b: (b.modified, b.name), reverse=True)
 
 def create_backup(
-        config: Config,
-        name: str,
-        overwrite: bool = False,
-        progress: Progress | None = None
+    config: Config,
+    name: str,
+    overwrite: bool = False,
+    progress: Progress | None = None,
 ) -> Path:
     name = validate_name(name)
     reject_safety_name(name)
@@ -114,6 +118,18 @@ def create_backup(
         raise BackupError(
             f"The game folder has missing or empty save files: {', '.join(missing)}"
         )
+
+    target = config.backup_dir / name
+    _refuse_if_interrupted(target)
+    if target.exists():
+        try:
+            is_backup = _is_backup(config, target)
+        except OSError as error:
+            raise BackupError(f"Could not read {target}: {_reason(error)}") from error
+        if not is_backup:
+            raise BackupError(f"{target} exists and is not a backup. Pick another name.")
+        if not overwrite:
+            raise BackupError(f"{name} already exists.")
 
     _make_backup_dir(config)
     step = _stepper(progress, len(names))
@@ -213,6 +229,12 @@ def _mode(path: Path) -> int:
 def _files_in(folder: Path) -> list[str]:
     return [n for n in ALL_FILES if stat.S_ISREG(_mode(folder / n))]
 
+def _files_with_content(folder: Path) -> list[str]:
+    try:
+        return [n for n in _files_in(folder) if (folder / n).stat().st_size > 0]
+    except OSError as error:
+        raise BackupError(f"Could not read {folder}: {_reason(error)}") from error
+
 def _is_game_dir(config: Config, path: Path) -> bool:
     try:
         return path.samefile(config.game_dir)
@@ -247,8 +269,8 @@ def _describe(path: Path) -> Backup:
         path=path,
         modified=datetime.datetime.fromtimestamp(max(s.st_mtime for s in stats.values())),
         size=sum(s.st_size for s in stats.values()),
-        present=tuple(n for n in stats.items() if s.st_size > 0),
-        empty=tuple(n for n, s in stats.items() if s.st_size == 0)
+        present=tuple(n for n, s in stats.items() if s.st_size > 0),
+        empty=tuple(n for n, s in stats.items() if s.st_size == 0),
     )
 
 def _note_of(path: Path, warn: Callable[[str], None] | None) -> str:
@@ -264,13 +286,13 @@ def _find(config: Config, name: str) -> Backup:
     for backup in list_backups(config):
         if backup.name == name:
             return backup
-    raise BackupError(f"There is no backup aclled {name!r} in {config.backup_dir}")
+    raise BackupError(f"There is no backup called {name!r} in {config.backup_dir}")
 
 def _recycle(backup: Backup, step: Callable[[str], None]) -> bool:
     files = backup.present + backup.empty
     try:
         has_note = stat.S_ISREG(_mode(backup.path / notes.NOTE_FILE))
-        extra = (notes.NOTE_FILE) if has_note else ()
+        extra = (notes.NOTE_FILE,) if has_note else ()
         ours = {file.casefold() for file in files + extra}
         linked = backup.path.is_symlink() or backup.path.is_junction()
         if not linked and all(p.name.casefold() in ours for p in backup.path.iterdir()):
@@ -291,6 +313,10 @@ def _recycle(backup: Backup, step: Callable[[str], None]) -> bool:
     return True
 
 def _require_game_dir(config: Config) -> None:
+    if not config.game_dir.is_dir():
+        raise BackupError(f"Game folder not found: {config.game_dir}  (change it in Settings)")
+
+def _refuse_if_interrupted(folder: Path) -> None:
     from .recovery import pending
 
     try:
@@ -381,7 +407,7 @@ def _swap_in(
             pass
 
 def _unused_safety_name (config: Config) -> str:
-    base = SAFETY_PREFIX + datetime.datetime.now().strftime("%Y-%m-%d %H_%H_%S")
+    base = SAFETY_PREFIX + datetime.datetime.now().strftime("%Y-%m-%d %H_%M_%S")
     name, number = base, 1
     while (config.backup_dir / name).exists():
         number += 1

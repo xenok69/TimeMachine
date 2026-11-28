@@ -1,9 +1,6 @@
 ﻿import os
 import sys
-from os import supports_bytes_environ
 from pathlib import Path
-
-from send2trash.plat_gio import send2trash
 
 from .errors import BackupError
 

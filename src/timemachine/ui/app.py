@@ -3,6 +3,7 @@
 import asyncio
 import datetime
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 from rich.text import Text
@@ -30,7 +31,13 @@ from ..core.backups import (
     reject_safety_name,
     validate_name,
 )
-from ..core.config import Config, default_config, load_config, save_config
+from ..core.config import (
+    DEFAULT_THEME,
+    Config,
+    default_config,
+    load_config,
+    save_config,
+)
 from ..core.game import is_game_running
 from ..core.notes import one_line
 from ..core.recovery import (
@@ -43,9 +50,7 @@ from ..core.recovery import (
 from ..core.settings import (
     Filters,
     load_filters,
-    load_theme,
     save_filters,
-    save_theme,
     settings_path,
 )
 from .modals import ConfirmScreen, EditScreen, FiltersScreen, RecoveryScreen
@@ -59,7 +64,6 @@ VIEWS = {
     "settings": "Settings",
     "about": "About",
 }
-DEFAULT_THEME = "onyx"
 
 class TimeMachineApp(App):
     CSS_PATH = "app.tcss"
@@ -91,9 +95,6 @@ class TimeMachineApp(App):
         self.history: list[str] = []
 
     def compose(self) -> ComposeResult:
-        self.settings_path = settings_path(self.config_path)
-        saved = load_theme(self.settings_path)
-        self.theme = saved if saved in self.available_themes else DEFAULT_THEME
         with Horizontal(id="topbar"):
             yield Label(f"[b]Time Machine[/b] [dim]{__version__}[/dim]", id="brand")
             yield ProgressBar(total=100, show_eta=False, id="progress")
@@ -123,6 +124,11 @@ class TimeMachineApp(App):
             self.config, warning = load_config(self.config_path)
         except OSError as error:
             warning = f"Could not use {self.config_path}: {error}. Using default folders."
+        if self.config.theme not in self.available_themes:
+            warning = f"Unknown theme {self.config.theme!r}. Using {DEFAULT_THEME}."
+            self.config = replace(self.config, theme=DEFAULT_THEME)
+        self.theme = self.config.theme
+        self.settings_path = settings_path(self.config_path)
         self.filters = load_filters(self.settings_path)
         self.write_log("Welcome to Time Machine! Save and load offline Geometry Dash backups.")
         if warning:
@@ -145,6 +151,7 @@ class TimeMachineApp(App):
         self.notify(message, severity=level, markup=False)
 
     def _config_changed(self) -> None:
+        self.theme = self.config.theme
         self.query_one(CreatePanel).show_config(self.config)
         self.query_one(SettingsPanel).show_config(self.config)
         self.write_log(f"Game folder:   {self.config.game_dir}")
@@ -461,20 +468,8 @@ class TimeMachineApp(App):
             else:
                 self.write_log(f"Saved to {self.config_path}", "success")
         else:
-            self.write_log("Folders changed for this session only.", "success")
+            self.write_log("Settings changed for this session only.", "success")
         self._config_changed()
-
-    def on_settings_panel_theme_chosen(self, message: SettingsPanel.ThemeChosen) -> None:
-        self.theme = message.theme
-        try:
-            save_theme(self.settings_path, message.theme)
-        except OSError as error:
-            self.report(
-                f"Could not save {self.settings_path}: {error}. "
-                "The theme applies until you close the app."
-            )
-        else:
-            self.write_log(f"Default theme: {message.theme}", "success")
 
     def on_settings_panel_rejected(self, message: SettingsPanel.Rejected) -> None:
         self.report(message.reason)

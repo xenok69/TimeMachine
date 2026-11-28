@@ -8,7 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from timemachine.core.config import Config, default_config, load_config, save_config
+from timemachine.core.config import (
+    DEFAULT_THEME,
+    Config,
+    default_config,
+    load_config,
+    save_config,
+)
 
 
 def test_load_config_missingFile_createsDefaults(tmp_path):
@@ -102,3 +108,30 @@ def test_load_config_localeEncodedFileInUtf8Mode_loadsWithoutWarning(tmp_path):
 
     #>>> Assert
     assert result.stdout.strip() == "None"
+
+
+def test_save_config_chosenTheme_loadsIt(tmp_path):
+    #> Arrange
+    path = tmp_path / "config.ini"
+    wanted = Config(Path("C:\\gd"), Path("D:\\saves"), "nord")
+
+    #>> Act
+    save_config(path, wanted)
+    result = load_config(path)
+
+    #>>> Assert
+    assert result == (wanted, None)
+
+
+@pytest.mark.parametrize("section", ["", "[appearance]\ntheme =\n"])
+def test_load_config_noTheme_usesDefault(tmp_path, section):
+    #> Arrange
+    path = tmp_path / "config.ini"
+    path.write_text(f"[directories]\nappdata = C:\\gd\nsave_to = D:\\saves\n{section}")
+
+    #>> Act
+    config, warning = load_config(path)
+
+    #>>> Assert
+    assert config.theme == DEFAULT_THEME
+    assert warning is None

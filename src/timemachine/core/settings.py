@@ -1,4 +1,4 @@
-﻿"""Loads and saves the backup list filters and the default theme."""
+﻿"""Loads and saves the backup list filters."""
 
 import json
 from dataclasses import dataclass, fields, asdict
@@ -42,25 +42,5 @@ def load_filters(path: Path) -> Filters:
     return Filters(**values)
 
 def save_filters(path: Path, filters: Filters) -> None:
-    _save(path, "show", asdict(filters))
-
-def load_theme(path: Path) -> str | None:
-    theme = _load(path).get("theme")
-    return theme if isinstance(theme, str) else None
-
-def save_theme(path: Path, theme: str) -> None:
-    _save(path, "theme", theme)
-
-#>> Returns the whole settings object, empty if the file is missing or unusable
-def _load(path: Path) -> dict:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError, RecursionError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-#>> value: anything json.dumps accepts; the other keys in the file are kept
-def _save(path: Path, key: str, value: object) -> None:
-    data = _load(path) | {key: value}
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    path.write_text(json.dumps({"show": asdict(filters)}, indent=2), encoding="utf-8")

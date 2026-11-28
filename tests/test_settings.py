@@ -1,4 +1,4 @@
-"""Tests for the backup list filters and the default theme."""
+"""Tests for the backup list filters."""
 
 import datetime
 import json
@@ -7,14 +7,7 @@ from pathlib import Path
 import pytest
 
 from timemachine.core.backups import SAVE_FILES, Backup
-from timemachine.core.settings import (
-    Filters,
-    kind_of,
-    load_filters,
-    load_theme,
-    save_filters,
-    save_theme,
-)
+from timemachine.core.settings import Filters, kind_of, load_filters, save_filters
 
 
 def backup(name: str, present=SAVE_FILES) -> Backup:
@@ -132,49 +125,3 @@ def test_load_filters_corruptContent_returnsDefaults(tmp_path, content):
 
     #>>> Assert
     assert loaded == Filters()
-
-
-def test_save_theme_savedFilters_keepsBoth(tmp_path):
-    #> Arrange
-    path = tmp_path / "settings.json"
-    chosen = Filters(safety=True)
-
-    #>> Act
-    save_filters(path, chosen)
-    save_theme(path, "nord")
-
-    #>>> Assert
-    assert load_filters(path) == chosen
-    assert load_theme(path) == "nord"
-
-    #>> Act
-    save_filters(path, Filters())
-
-    #>>> Assert
-    assert load_theme(path) == "nord"
-
-
-@pytest.mark.parametrize("content", [b"not json", b"[]", b"{}", b'{"theme": 1}'])
-def test_load_theme_unusableContent_returnsNone(tmp_path, content):
-    #> Arrange
-    path = tmp_path / "settings.json"
-    path.write_bytes(content)
-
-    #>> Act
-    loaded = load_theme(path)
-
-    #>>> Assert
-    assert loaded is None
-
-
-@pytest.mark.parametrize("content", [b"not json", b"[]"])
-def test_save_theme_unusableFile_replacesIt(tmp_path, content):
-    #> Arrange
-    path = tmp_path / "settings.json"
-    path.write_bytes(content)
-
-    #>> Act
-    save_theme(path, "onyx")
-
-    #>>> Assert
-    assert load_theme(path) == "onyx"

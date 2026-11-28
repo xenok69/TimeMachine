@@ -14,7 +14,7 @@ from conftest import read_saves, write_saves
 from timemachine.core import compare, trash
 from timemachine.core.backups import ALL_FILES, SAVE_FILES, list_backups
 from timemachine.core.config import Config, load_config, save_config
-from timemachine.core.settings import Filters, load_theme, save_filters, save_theme
+from timemachine.core.settings import Filters, save_filters
 from timemachine.ui.app import TimeMachineApp
 from timemachine.ui.modals import (
     ConfirmScreen,
@@ -370,7 +370,6 @@ async def test_startup_noSavedTheme_usesOnyx(app):
         #>>> Assert
         assert app.theme == "onyx"
         assert app.query_one("#theme-select", Select).value == "onyx"
-        assert load_theme(app.settings_path) is None
 
 async def test_theme_style_statusAndLog_usesThemeColours(app, config, show_safety):
     #> Arrange
@@ -1408,9 +1407,9 @@ async def test_compare_oldFolder_ignoresResult(
 
 
 @pytest.mark.parametrize("saved, used", [("nord", "nord"), ("no such theme", "onyx")])
-async def test_startup_savedTheme_usesItOrDefault(app, saved, used):
+async def test_startup_savedTheme_usesItOrDefault(app, config, saved, used):
     #> Arrange
-    save_theme(app.config_path.with_name("settings.json"), saved)
+    save_config(app.config_path, Config(config.game_dir, config.backup_dir, saved))
 
     async with app.run_test() as pilot:
         #>> Act
@@ -1419,43 +1418,49 @@ async def test_startup_savedTheme_usesItOrDefault(app, saved, used):
         #>>> Assert
         assert app.theme == used
         assert app.query_one("#theme-select", Select).value == used
-        assert load_theme(app.settings_path) == saved
 
 
-async def test_theme_select_pickedTheme_appliesAndSaves(app):
+async def test_theme_select_pickedTheme_changesNothingYet(app):
+    #> Arrange
     async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.press("f3")
+        before = app.config_path.read_bytes()
+
+        #>> Act
+        app.query_one("#theme-select", Select).value = "nord"
+        await pilot.pause()
+
+        #>>> Assert
+        assert app.theme == "onyx"
+        assert app.config_path.read_bytes() == before
+
+
+@pytest.mark.parametrize("button, persisted", [("#apply", False), ("#save", True)])
+async def test_change_theme_buttonPressed_appliesAndMaybeSaves(app, button, persisted):
+    async with app.run_test(size=(110, 34)) as pilot:
         #> Arrange
         await pilot.press("f3")
+        app.query_one("#theme-select", Select).value = "nord"
 
         #>> Act
-        app.query_one("#theme-select", Select).value = "nord"
+        await pilot.click(button)
         await pilot.pause()
 
         #>>> Assert
         assert app.theme == "nord"
-        assert load_theme(app.settings_path) == "nord"
+        assert load_config(app.config_path)[0].theme == ("nord" if persisted else "onyx")
 
 
-async def test_theme_themeChangedElsewhere_savesNothing(app):
-    async with app.run_test() as pilot:
-        #>> Act
-        app.theme = "nord"
-        await pilot.pause()
-
-        #>>> Assert
-        assert load_theme(app.settings_path) is None
-
-
-async def test_theme_select_failedSave_reportsAndStillApplies(app):
-    #> Arrange
-    app.config_path.with_name("settings.json").mkdir()
-    async with app.run_test(size=(80, 24)) as pilot:
+async def test_change_theme_reset_restoresSelection(app):
+    async with app.run_test(size=(110, 34)) as pilot:
+        #> Arrange
         await pilot.press("f3")
+        app.query_one("#theme-select", Select).value = "nord"
 
         #>> Act
-        app.query_one("#theme-select", Select).value = "nord"
+        await pilot.click("#reset")
         await pilot.pause()
 
         #>>> Assert
-        assert app.theme == "nord"
-        assert "Could not save" in log_text(app)
+        assert app.query_one("#theme-select", Select).value == "onyx"
+        assert app.theme == "onyx"

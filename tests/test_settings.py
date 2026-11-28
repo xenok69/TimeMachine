@@ -1,4 +1,4 @@
-"""Tests for the backup list filters."""
+"""Tests for the backup list filters and the default theme."""
 
 import datetime
 import json
@@ -7,7 +7,14 @@ from pathlib import Path
 import pytest
 
 from timemachine.core.backups import SAVE_FILES, Backup
-from timemachine.core.settings import Filters, kind_of, load_filters, save_filters
+from timemachine.core.settings import (
+    Filters,
+    kind_of,
+    load_filters,
+    load_theme,
+    save_filters,
+    save_theme,
+)
 
 
 def backup(name: str, present=SAVE_FILES) -> Backup:
@@ -23,7 +30,7 @@ def backup(name: str, present=SAVE_FILES) -> Backup:
         (backup("pre-restore x", SAVE_FILES[:1]), "safety"),
     ],
 )
-def test_each_backup_has_one_type(item, kind):
+def test_kind_of_eachBackupType_matchesOneFilter(item, kind):
     #> Arrange
     nothing = {"yours": False, "safety": False, "incomplete": False}
     everything = {"yours": True, "safety": True, "incomplete": True}
@@ -47,7 +54,7 @@ def test_each_backup_has_one_type(item, kind):
     assert not allowed_without
 
 
-def test_defaults_hide_only_safety_backups():
+def test_filters_noArguments_hideOnlySafetyBackups():
     #>> Act
     filters = Filters()
 
@@ -55,7 +62,7 @@ def test_defaults_hide_only_safety_backups():
     assert filters == Filters(yours=True, safety=False, incomplete=True)
 
 
-def test_round_trip(tmp_path):
+def test_save_filters_newFolder_loadsSameFilters(tmp_path):
     #> Arrange
     path = tmp_path / "new folder" / "settings.json"
     chosen = Filters(yours=False, safety=True, incomplete=False)
@@ -71,7 +78,7 @@ def test_round_trip(tmp_path):
     }
 
 
-def test_a_byte_order_mark_is_accepted(tmp_path):
+def test_load_filters_byteOrderMark_readsFilters(tmp_path):
     #> Arrange
     path = tmp_path / "settings.json"
     text = '{"show": {"yours": false, "safety": true, "incomplete": true}}'
@@ -84,7 +91,7 @@ def test_a_byte_order_mark_is_accepted(tmp_path):
     assert loaded == Filters(yours=False, safety=True)
 
 
-def test_missing_file_gives_defaults(tmp_path):
+def test_load_filters_missingFile_returnsDefaults(tmp_path):
     #>> Act
     loaded = load_filters(tmp_path / "settings.json")
 
@@ -92,7 +99,7 @@ def test_missing_file_gives_defaults(tmp_path):
     assert loaded == Filters()
 
 
-def test_unreadable_file_gives_defaults(tmp_path):
+def test_load_filters_unreadableFile_returnsDefaults(tmp_path):
     #>> Act
     loaded = load_filters(tmp_path)
 
@@ -115,7 +122,7 @@ def test_unreadable_file_gives_defaults(tmp_path):
         b'{"show": {"yours": 0, "safety": 1, "incomplete": 1}}',
     ],
 )
-def test_corrupt_or_wrong_shape_gives_defaults(tmp_path, content):
+def test_load_filters_corruptContent_returnsDefaults(tmp_path, content):
     #> Arrange
     path = tmp_path / "settings.json"
     path.write_bytes(content)
@@ -125,3 +132,49 @@ def test_corrupt_or_wrong_shape_gives_defaults(tmp_path, content):
 
     #>>> Assert
     assert loaded == Filters()
+
+
+def test_save_theme_savedFilters_keepsBoth(tmp_path):
+    #> Arrange
+    path = tmp_path / "settings.json"
+    chosen = Filters(safety=True)
+
+    #>> Act
+    save_filters(path, chosen)
+    save_theme(path, "nord")
+
+    #>>> Assert
+    assert load_filters(path) == chosen
+    assert load_theme(path) == "nord"
+
+    #>> Act
+    save_filters(path, Filters())
+
+    #>>> Assert
+    assert load_theme(path) == "nord"
+
+
+@pytest.mark.parametrize("content", [b"not json", b"[]", b"{}", b'{"theme": 1}'])
+def test_load_theme_unusableContent_returnsNone(tmp_path, content):
+    #> Arrange
+    path = tmp_path / "settings.json"
+    path.write_bytes(content)
+
+    #>> Act
+    loaded = load_theme(path)
+
+    #>>> Assert
+    assert loaded is None
+
+
+@pytest.mark.parametrize("content", [b"not json", b"[]"])
+def test_save_theme_unusableFile_replacesIt(tmp_path, content):
+    #> Arrange
+    path = tmp_path / "settings.json"
+    path.write_bytes(content)
+
+    #>> Act
+    save_theme(path, "onyx")
+
+    #>>> Assert
+    assert load_theme(path) == "onyx"

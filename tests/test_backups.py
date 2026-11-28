@@ -42,13 +42,13 @@ def fail_on_copy(monkeypatch, number):
     "name",
     ["", "   ", ".", "..", "CON", "nul.txt", "a/b", "a\\b", "a:b", "x?", "dot.", ".tm-x", "a\x01"],
 )
-def test_bad_names_are_rejected(name):
+def test_validate_name_badName_raises(name):
     #>> Act #>>> Assert
     with pytest.raises(BackupError):
         validate_name(name)
 
 
-def test_good_name_is_stripped():
+def test_validate_name_paddedName_returnsStripped():
     #>> Act
     result = validate_name("  my backup 1.0 ")
 
@@ -56,7 +56,7 @@ def test_good_name_is_stripped():
     assert result == "my backup 1.0"
 
 
-def test_default_name_uses_calendar_year():
+def test_default_name_newYearsDay_usesCalendarYear():
     #>> Act
     result = default_name(datetime.datetime(2027, 1, 1, 9, 5))
 
@@ -64,7 +64,7 @@ def test_default_name_uses_calendar_year():
     assert result == "2027-01-01 09_05"
 
 
-def test_create_copies_all_files_and_reports_progress(config):
+def test_create_backup_allSaveFiles_copiesThemAndReportsProgress(config):
     #> Arrange
     seen = []
 
@@ -76,7 +76,7 @@ def test_create_copies_all_files_and_reports_progress(config):
     assert seen[-1] == (5, 5)
 
 
-def test_create_with_missing_game_file_leaves_nothing(config):
+def test_create_backup_missingGameFile_createsNothing(config):
     #> Arrange
     (config.game_dir / "CCLocalLevels2.dat").unlink()
 
@@ -86,7 +86,7 @@ def test_create_with_missing_game_file_leaves_nothing(config):
     assert not (config.backup_dir / "one").exists()
 
 
-def test_music_library_is_optional(config):
+def test_create_backup_noMusicLibrary_makesCompleteBackup(config):
     #> Arrange
     (config.game_dir / "musiclibrary.dat").unlink()
 
@@ -99,7 +99,7 @@ def test_music_library_is_optional(config):
 
 
 @pytest.mark.parametrize("gone", ["missing", "empty"])
-def test_overwrite_keeps_a_music_library_the_game_cannot_supply(config, gone):
+def test_create_backup_unusableMusicLibrary_keepsBackedUpCopy(config, gone):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     library = config.game_dir / "musiclibrary.dat"
@@ -116,13 +116,13 @@ def test_overwrite_keeps_a_music_library_the_game_cannot_supply(config, gone):
     assert kept.read_text() == "old:musiclibrary.dat"
 
 
-def test_create_without_game_folder_fails(tmp_path):
+def test_create_backup_noGameFolder_raises(tmp_path):
     #>> Act #>>> Assert
     with pytest.raises(BackupError, match="Game folder"):
         create_backup(Config(tmp_path / "nope", tmp_path / "b"), "one")
 
 
-def test_create_existing_needs_overwrite(config):
+def test_create_backup_existingName_raisesWithoutOverwrite(config):
     #> Arrange
     create_backup(config, "one")
 
@@ -131,7 +131,7 @@ def test_create_existing_needs_overwrite(config):
         create_backup(config, "one")
 
 
-def test_overwrite_replaces_contents(config):
+def test_create_backup_overwrite_replacesContents(config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
 
@@ -143,7 +143,7 @@ def test_overwrite_replaces_contents(config):
     assert [p.name for p in config.backup_dir.iterdir()] == ["one"]
 
 
-def test_overwrite_keeps_unrelated_files_in_the_backup(config):
+def test_create_backup_overwriteWithUnrelatedFile_keepsIt(config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     (config.backup_dir / "one" / "notes.txt").write_text("mine")
@@ -155,7 +155,7 @@ def test_overwrite_keeps_unrelated_files_in_the_backup(config):
     assert (config.backup_dir / "one" / "notes.txt").read_text() == "mine"
 
 
-def test_failed_overwrite_keeps_old_backup(config, monkeypatch):
+def test_create_backup_failedOverwrite_keepsOldBackup(config, monkeypatch):
     #> Arrange
     old = write_saves(config.backup_dir / "one", "old")
     before = read_saves(old)
@@ -168,7 +168,7 @@ def test_failed_overwrite_keeps_old_backup(config, monkeypatch):
     assert [p.name for p in config.backup_dir.iterdir()] == ["one"]
 
 
-def test_folder_that_is_not_a_backup_is_never_overwritten(config):
+def test_create_backup_folderThatIsNotABackup_refusesToOverwrite(config):
     #> Arrange
     other = config.backup_dir / "Photos"
     other.mkdir(parents=True)
@@ -180,7 +180,7 @@ def test_folder_that_is_not_a_backup_is_never_overwritten(config):
     assert (other / "cat.png").exists()
 
 
-def test_game_folder_cannot_be_used_as_a_backup(config):
+def test_create_backup_gameFolderAsTarget_raises(config):
     #> Arrange
     inside = Config(config.game_dir, config.game_dir.parent)
 
@@ -190,7 +190,7 @@ def test_game_folder_cannot_be_used_as_a_backup(config):
     assert len(read_saves(config.game_dir)) == 5
 
 
-def test_list_shows_only_backups_newest_first(config):
+def test_list_backups_mixedFolderContents_returnsOnlyBackupsNewestFirst(config):
     #> Arrange
     import os
 
@@ -213,7 +213,7 @@ def test_list_shows_only_backups_newest_first(config):
     assert found[1].size > 0
 
 
-def test_list_missing_directory_is_empty(config):
+def test_list_backups_missingDirectory_returnsEmpty(config):
     #>> Act
     result = list_backups(config)
 
@@ -221,7 +221,7 @@ def test_list_missing_directory_is_empty(config):
     assert result == []
 
 
-def test_list_never_includes_game_folder(config):
+def test_list_backups_gameFolderInside_excludesIt(config):
     #> Arrange
     inside = Config(config.game_dir, config.game_dir.parent)
 
@@ -233,7 +233,7 @@ def test_list_never_includes_game_folder(config):
 
 
 @pytest.mark.parametrize("check", ["_is_backup", "_describe"])
-def test_unreadable_folder_is_skipped(config, monkeypatch, check):
+def test_list_backups_unreadableFolder_skipsIt(config, monkeypatch, check):
     #> Arrange
     write_saves(config.backup_dir / "good", "a")
     write_saves(config.backup_dir / "bad", "b")
@@ -262,7 +262,7 @@ def test_unreadable_folder_is_skipped(config, monkeypatch, check):
     assert [b.name for b in found_without_warn] == ["good"]
 
 
-def test_unreadable_backup_directory_still_fails(config, monkeypatch):
+def test_list_backups_unreadableBackupDirectory_raises(config, monkeypatch):
     #> Arrange
     config.backup_dir.mkdir()
 
@@ -299,7 +299,7 @@ def deny(monkeypatch, denied):
     [lambda p: p.parent.name == "bad", lambda p: p.name == "bad"],
     ids=["files", "folder"],
 )
-def test_denied_folder_is_reported(config, monkeypatch, denied):
+def test_list_backups_deniedFolder_warnsAndSkipsIt(config, monkeypatch, denied):
     #> Arrange
     write_saves(config.backup_dir / "good", "a")
     write_saves(config.backup_dir / "bad", "b")
@@ -315,7 +315,7 @@ def test_denied_folder_is_reported(config, monkeypatch, denied):
     assert "bad" in warnings[0]
 
 
-def test_backup_directory_that_cannot_be_statted_fails(config, monkeypatch):
+def test_list_backups_unstattableBackupDirectory_raises(config, monkeypatch):
     #> Arrange
     config.backup_dir.mkdir()
     deny(monkeypatch, lambda p: p == config.backup_dir)
@@ -325,7 +325,7 @@ def test_backup_directory_that_cannot_be_statted_fails(config, monkeypatch):
         list_backups(config)
 
 
-def test_backup_directory_that_is_a_file_lists_nothing(config):
+def test_list_backups_backupDirectoryIsAFile_returnsEmpty(config):
     #> Arrange
     config.backup_dir.write_text("x")
 
@@ -337,7 +337,7 @@ def test_backup_directory_that_is_a_file_lists_nothing(config):
 
 
 @pytest.mark.parametrize("operation", ["create", "load"])
-def test_denied_game_file_stops_the_operation(config, monkeypatch, operation):
+def test_create_and_load_deniedGameFile_raises(config, monkeypatch, operation):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     live = read_saves(config.game_dir)
@@ -354,7 +354,7 @@ def test_denied_game_file_stops_the_operation(config, monkeypatch, operation):
     assert [p.name for p in config.backup_dir.iterdir()] == ["one"]
 
 
-def test_overwriting_a_denied_backup_stops(config, monkeypatch):
+def test_create_backup_deniedBackupFiles_raises(config, monkeypatch):
     #> Arrange
     target = write_saves(config.backup_dir / "one", "old")
     kept = read_saves(target)
@@ -367,7 +367,7 @@ def test_overwriting_a_denied_backup_stops(config, monkeypatch):
     assert read_saves(target) == kept
 
 
-def test_load_replaces_saves_and_keeps_a_safety_copy(config):
+def test_load_backup_completeBackup_replacesSavesAndKeepsSafetyCopy(config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     live = read_saves(config.game_dir)
@@ -383,7 +383,7 @@ def test_load_replaces_saves_and_keeps_a_safety_copy(config):
     assert sorted(p.name for p in config.game_dir.iterdir()) == sorted(USUAL_FILES)
 
 
-def test_two_loads_in_one_second_keep_both_safety_copies(config):
+def test_load_backup_twoLoadsInOneSecond_keepsBothSafetyCopies(config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
 
@@ -395,7 +395,7 @@ def test_two_loads_in_one_second_keep_both_safety_copies(config):
     assert first != second
 
 
-def test_load_into_empty_game_folder_needs_no_safety_copy(config):
+def test_load_backup_emptyGameFolder_makesNoSafetyCopy(config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     for name in USUAL_FILES:
@@ -409,7 +409,7 @@ def test_load_into_empty_game_folder_needs_no_safety_copy(config):
     assert len(read_saves(config.game_dir)) == 5
 
 
-def test_incomplete_backup_is_not_loaded(config):
+def test_load_backup_incompleteBackup_raises(config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old", SAVE_FILES[:3])
     live = read_saves(config.game_dir)
@@ -421,7 +421,7 @@ def test_incomplete_backup_is_not_loaded(config):
 
 
 @pytest.mark.parametrize("failing_copy", [3, 8])
-def test_failed_copy_leaves_game_untouched(config, monkeypatch, failing_copy):
+def test_load_backup_failedCopy_leavesGameUntouched(config, monkeypatch, failing_copy):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     live = read_saves(config.game_dir)
@@ -434,7 +434,7 @@ def test_failed_copy_leaves_game_untouched(config, monkeypatch, failing_copy):
     assert sorted(p.name for p in config.game_dir.iterdir()) == sorted(USUAL_FILES)
 
 
-def test_failed_swap_rolls_back(config, monkeypatch):
+def test_load_backup_failedSwap_rollsBack(config, monkeypatch):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     (config.game_dir / "musiclibrary.dat").unlink()
@@ -456,7 +456,7 @@ def test_failed_swap_rolls_back(config, monkeypatch):
     assert sorted(p.name for p in config.game_dir.iterdir()) == sorted(live)
 
 
-def test_delete_removes_backup(config):
+def test_delete_backup_existingBackup_removesIt(config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
 
@@ -469,7 +469,7 @@ def test_delete_removes_backup(config):
     assert config.backup_dir.exists()
 
 
-def test_delete_keeps_unrelated_files(config):
+def test_delete_backup_unrelatedFile_keepsIt(config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     (config.backup_dir / "one" / "notes.txt").write_text("mine")
@@ -483,7 +483,7 @@ def test_delete_keeps_unrelated_files(config):
 
 
 @pytest.mark.parametrize("name", [".", "..", "missing", "a/b"])
-def test_delete_rejects_anything_but_a_backup(config, name):
+def test_delete_backup_notABackup_raises(config, name):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
 
@@ -493,7 +493,7 @@ def test_delete_rejects_anything_but_a_backup(config, name):
     assert (config.backup_dir / "one").exists()
 
 
-def test_delete_all_leaves_everything_else(config):
+def test_delete_all_backups_otherItems_leavesThem(config):
     #> Arrange
     write_saves(config.backup_dir / "one", "a")
     write_saves(config.backup_dir / "two", "b")
@@ -508,7 +508,7 @@ def test_delete_all_leaves_everything_else(config):
     assert sorted(p.name for p in config.backup_dir.iterdir()) == ["Photos", "file.txt"]
 
 
-def test_delete_all_never_touches_game_folder(config):
+def test_delete_all_backups_gameFolderInside_leavesItAlone(config):
     #> Arrange
     inside = Config(config.game_dir, config.game_dir.parent)
 
@@ -520,7 +520,7 @@ def test_delete_all_never_touches_game_folder(config):
     assert len(read_saves(config.game_dir)) == 5
 
 
-def test_delete_sends_whole_folder_to_bin(config, recycle_bin):
+def test_delete_backup_onlyOurFiles_recyclesWholeFolder(config, recycle_bin):
     #> Arrange
     saved = read_saves(write_saves(config.backup_dir / "one", "old"))
 
@@ -533,7 +533,7 @@ def test_delete_sends_whole_folder_to_bin(config, recycle_bin):
     assert read_saves(recycle_bin / "one") == saved
 
 
-def test_delete_ignores_the_case_of_file_names(config, recycle_bin):
+def test_delete_backup_differentFileNameCase_recyclesWholeFolder(config, recycle_bin):
     #> Arrange
     folder = write_saves(config.backup_dir / "one", "old")
     (folder / "CCGameManager.dat").rename(folder / "ccgamemanager.DAT")
@@ -546,7 +546,7 @@ def test_delete_ignores_the_case_of_file_names(config, recycle_bin):
     assert (recycle_bin / "one" / "CCGameManager.dat").exists()
 
 
-def test_delete_recycles_only_our_files(config, recycle_bin):
+def test_delete_backup_unrelatedFile_recyclesOnlyOurFiles(config, recycle_bin):
     #> Arrange
     folder = write_saves(config.backup_dir / "one", "old")
     (folder / "notes.txt").write_text("mine")
@@ -560,7 +560,7 @@ def test_delete_recycles_only_our_files(config, recycle_bin):
     assert sorted(p.name for p in recycle_bin.iterdir()) == sorted(USUAL_FILES)
 
 
-def test_delete_of_a_linked_folder_recycles_the_files_behind_it(config, recycle_bin, tmp_path):
+def test_delete_backup_linkedFolder_recyclesLinkedFiles(config, recycle_bin, tmp_path):
     #> Arrange
     target = write_saves(tmp_path / "target", "old")
     config.backup_dir.mkdir()
@@ -584,7 +584,7 @@ def fail_to_recycle(monkeypatch):
 
 
 @pytest.mark.parametrize("extra", [False, True])
-def test_failed_recycle_deletes_nothing(config, monkeypatch, extra):
+def test_delete_backup_failingRecycle_deletesNothing(config, monkeypatch, extra):
     #> Arrange
     folder = write_saves(config.backup_dir / "one", "old")
     if extra:
@@ -602,7 +602,7 @@ def test_failed_recycle_deletes_nothing(config, monkeypatch, extra):
     assert sorted(p.name for p in folder.iterdir()) == before
 
 
-def test_recycle_that_leaves_the_item_is_an_error(config, monkeypatch):
+def test_delete_backup_itemLeftAfterRecycle_raises(config, monkeypatch):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     monkeypatch.setattr(trash, "send2trash", lambda path: None)
@@ -612,7 +612,7 @@ def test_recycle_that_leaves_the_item_is_an_error(config, monkeypatch):
         delete_backup(config, "one")
 
 
-def test_no_recycle_bin_refuses(config, monkeypatch):
+def test_delete_backup_noRecycleBin_raises(config, monkeypatch):
     #> Arrange
     folder = write_saves(config.backup_dir / "one", "old")
     saved = read_saves(folder)
@@ -628,7 +628,7 @@ def test_no_recycle_bin_refuses(config, monkeypatch):
     assert read_saves(folder) == saved
 
 
-def test_unc_path_has_no_recycle_bin():
+def test_supports_recycle_bin_uncPath_returnsFalse():
     #>> Act
     result = real_supports_recycle_bin(Path(r"\\server\share\x"))
 
@@ -636,7 +636,7 @@ def test_unc_path_has_no_recycle_bin():
     assert result is False
 
 
-def test_overwrite_recycles_nothing(config, recycle_bin):
+def test_create_backup_overwrite_recyclesNothing(config, recycle_bin):
     #> Arrange
     create_backup(config, "one")
 
@@ -650,7 +650,7 @@ def test_overwrite_recycles_nothing(config, recycle_bin):
 EXTRA = "CCPlatformerSave.dat"
 
 
-def test_create_includes_platformer_save(config):
+def test_create_backup_platformerSave_includesIt(config):
     #> Arrange
     (config.game_dir / EXTRA).write_text("plat")
     seen = []
@@ -669,7 +669,7 @@ def test_create_includes_platformer_save(config):
     assert backup.complete and EXTRA in backup.present
 
 
-def test_backup_without_platformer_save_is_complete(config):
+def test_list_backups_noPlatformerSave_marksComplete(config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
 
@@ -680,7 +680,7 @@ def test_backup_without_platformer_save_is_complete(config):
     assert backup.complete and backup.missing == ()
 
 
-def test_overwrite_drops_a_platformer_save_the_game_no_longer_has(config):
+def test_create_backup_overwriteWithoutPlatformerSave_dropsOldOne(config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     (config.backup_dir / "one" / EXTRA).write_text("stale")
@@ -692,7 +692,7 @@ def test_overwrite_drops_a_platformer_save_the_game_no_longer_has(config):
     assert not (config.backup_dir / "one" / EXTRA).exists()
 
 
-def test_failed_overwrite_keeps_old_platformer_save(config, monkeypatch):
+def test_create_backup_failedOverwriteWithoutPlatformerSave_keepsOldOne(config, monkeypatch):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     (config.backup_dir / "one" / EXTRA).write_text("keep")
@@ -714,7 +714,7 @@ def test_failed_overwrite_keeps_old_platformer_save(config, monkeypatch):
     assert (config.backup_dir / "one" / "musiclibrary.dat").read_text().startswith("old")
 
 
-def test_load_restores_platformer_save_and_keeps_safety_copy(config):
+def test_load_backup_platformerSave_restoresItAndKeepsSafetyCopy(config):
     #> Arrange
     (config.game_dir / EXTRA).write_text("live")
     write_saves(config.backup_dir / "one", "old")
@@ -728,7 +728,7 @@ def test_load_restores_platformer_save_and_keeps_safety_copy(config):
     assert (config.backup_dir / safety / EXTRA).read_text() == "live"
 
 
-def test_loading_an_old_backup_leaves_platformer_save_alone(config):
+def test_load_backup_backupWithoutPlatformerSave_keepsGameCopy(config):
     #> Arrange
     (config.game_dir / EXTRA).write_text("live")
     write_saves(config.backup_dir / "one", "old")
@@ -740,7 +740,7 @@ def test_loading_an_old_backup_leaves_platformer_save_alone(config):
     assert (config.game_dir / EXTRA).read_text() == "live"
 
 
-def test_delete_removes_platformer_save(config):
+def test_delete_backup_platformerSave_recyclesIt(config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     (config.backup_dir / "one" / EXTRA).write_text("old")
@@ -752,7 +752,7 @@ def test_delete_removes_platformer_save(config):
     assert result is True
 
 
-def test_empty_required_file_blocks_create(config):
+def test_create_backup_emptyRequiredFile_raises(config):
     #> Arrange
     (config.game_dir / "CCGameManager.dat").write_bytes(b"")
 
@@ -762,7 +762,7 @@ def test_empty_required_file_blocks_create(config):
     assert not (config.backup_dir / "one").exists()
 
 
-def test_backup_with_empty_file_is_incomplete_and_not_loaded(config):
+def test_load_backup_emptyFileInBackup_raises(config):
     #> Arrange
     folder = write_saves(config.backup_dir / "one", "old")
     (folder / "CCGameManager.dat").write_bytes(b"")
@@ -783,7 +783,7 @@ def test_backup_with_empty_file_is_incomplete_and_not_loaded(config):
 
 
 @pytest.mark.parametrize("name", ["one", "pre-restore x"])
-def test_folder_of_only_empty_files_is_listed_and_deletable(config, name):
+def test_delete_backup_onlyEmptyFiles_removesFolder(config, name):
     #> Arrange
     folder = config.backup_dir / name
     folder.mkdir(parents=True)
@@ -811,7 +811,7 @@ def test_folder_of_only_empty_files_is_listed_and_deletable(config, name):
     assert not folder.exists()
 
 
-def test_safety_copy_skips_empty_files(config):
+def test_load_backup_emptyGameFile_leavesItOutOfSafetyCopy(config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     (config.game_dir / "CCGameManager.dat").write_bytes(b"")
@@ -824,7 +824,7 @@ def test_safety_copy_skips_empty_files(config):
     assert (config.backup_dir / safety / "musiclibrary.dat").exists()
 
 
-def test_incomplete_safety_backup_loads_and_leaves_other_files(config):
+def test_load_backup_incompleteSafetyBackup_loadsAndKeepsOtherFiles(config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     (config.game_dir / "CCLocalLevels2.dat").unlink()
@@ -839,7 +839,7 @@ def test_incomplete_safety_backup_loads_and_leaves_other_files(config):
     assert read_saves(config.game_dir) == {**live, "CCLocalLevels2.dat": kept}
 
 
-def test_safety_prefix_ignores_case(config):
+def test_list_backups_differentPrefixCase_marksSafetyBackup(config):
     #> Arrange
     write_saves(config.backup_dir / "Pre-Restore x", "old", SAVE_FILES[:1])
 

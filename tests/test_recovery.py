@@ -49,7 +49,7 @@ def refuse_to_recycle(monkeypatch, name):
     monkeypatch.setattr(trash, "send2trash", flaky)
 
 
-def test_finds_prev_files_in_game_and_backup_folders(config):
+def test_find_interrupted_prevFiles_findsThemInAllFolders(config):
     #> Arrange
     interrupt(config.game_dir, (MANAGER,))
     write_saves(config.backup_dir / "half", "new")
@@ -72,7 +72,7 @@ def test_finds_prev_files_in_game_and_backup_folders(config):
     assert [name for name, _ in found[2].files] == [MANAGER, LEVELS]
 
 
-def test_nothing_to_find_without_folders(tmp_path, config):
+def test_find_interrupted_noFolders_returnsEmpty(tmp_path, config):
     #>> Act
     found = find_interrupted(config)
 
@@ -86,7 +86,7 @@ def test_nothing_to_find_without_folders(tmp_path, config):
     assert item is None
 
 
-def test_unrelated_prev_files_are_ignored(config):
+def test_find_interrupted_unrelatedPrevFiles_returnsEmpty(config):
     #> Arrange
     (config.game_dir / "other.tm-prev").write_text("x")
     (config.game_dir / f"{MANAGER}.tm-prev").mkdir()
@@ -99,7 +99,7 @@ def test_unrelated_prev_files_are_ignored(config):
     assert found == []
 
 
-def test_game_folder_inside_the_backup_folder_is_reported_once(tmp_path):
+def test_find_interrupted_gameInsideBackupFolder_reportsItOnce(tmp_path):
     #> Arrange
     from timemachine.core.config import Config
 
@@ -112,7 +112,7 @@ def test_game_folder_inside_the_backup_folder_is_reported_once(tmp_path):
     assert [item.folder for item in found] == [game]
 
 
-def test_unreadable_folder_is_reported_and_the_rest_still_found(config, monkeypatch):
+def test_find_interrupted_unreadableFolder_warnsAndFindsTheRest(config, monkeypatch):
     #> Arrange
     interrupt(config.backup_dir / "locked")
     interrupt(config.backup_dir / "open")
@@ -134,7 +134,7 @@ def test_unreadable_folder_is_reported_and_the_rest_still_found(config, monkeypa
     assert "locked" in warnings[0]
 
 
-def test_restore_previous(config, recycle_bin):
+def test_restore_previous_interruptedFolder_restoresOldFiles(config, recycle_bin):
     #> Arrange
     game = interrupt(config.game_dir)
     (game / LEVELS).unlink()
@@ -149,7 +149,7 @@ def test_restore_previous(config, recycle_bin):
     assert pending(game) is None
 
 
-def test_keep_current(config, recycle_bin):
+def test_keep_current_interruptedFolder_keepsCurrentFiles(config, recycle_bin):
     #> Arrange
     game = interrupt(config.game_dir)
     live = read_saves(game)
@@ -165,7 +165,7 @@ def test_keep_current(config, recycle_bin):
     assert pending(game) is None
 
 
-def test_restore_without_a_recycle_bin_renames_the_current_file(
+def test_restore_previous_noRecycleBin_renamesCurrentFile(
     config, recycle_bin, monkeypatch
 ):
     #> Arrange
@@ -184,7 +184,7 @@ def test_restore_without_a_recycle_bin_renames_the_current_file(
     assert not recycle_bin.exists()
 
 
-def test_keep_without_a_recycle_bin_renames_the_previous_file(
+def test_keep_current_noRecycleBin_renamesPreviousFile(
     config, recycle_bin, monkeypatch
 ):
     #> Arrange
@@ -206,7 +206,7 @@ def test_keep_without_a_recycle_bin_renames_the_previous_file(
 @pytest.mark.parametrize(
     "action, stuck", [(restore_previous, LEVELS), (keep_current, f"{LEVELS}.tm-prev")]
 )
-def test_failed_recycling_leaves_the_files(config, recycle_bin, monkeypatch, action, stuck):
+def test_restore_and_keep_failedRecycle_leavesFiles(config, recycle_bin, monkeypatch, action, stuck):
     #> Arrange
     game = interrupt(config.game_dir)
     refuse_to_recycle(monkeypatch, stuck)
@@ -224,7 +224,7 @@ def test_failed_recycling_leaves_the_files(config, recycle_bin, monkeypatch, act
     assert [name for name, _ in pending(game).files] == [LEVELS]
 
 
-def test_failed_rename_during_restore_keeps_both_versions(config, recycle_bin, monkeypatch):
+def test_restore_previous_failedRename_keepsBothVersions(config, recycle_bin, monkeypatch):
     #> Arrange
     game = interrupt(config.game_dir, (MANAGER,))
 
@@ -247,7 +247,7 @@ def test_failed_rename_during_restore_keeps_both_versions(config, recycle_bin, m
 
 
 @pytest.mark.parametrize("action", [restore_previous, keep_current])
-def test_a_stale_report_touches_nothing(config, recycle_bin, action):
+def test_restore_and_keep_staleReport_touchesNothing(config, recycle_bin, action):
     #> Arrange
     game = interrupt(config.game_dir, (MANAGER,))
     item = pending(game)
@@ -261,7 +261,7 @@ def test_a_stale_report_touches_nothing(config, recycle_bin, action):
     assert not recycle_bin.exists()
 
 
-def test_load_refused_while_pending(config):
+def test_load_backup_pendingRecovery_raises(config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     game = interrupt(config.game_dir, (MANAGER,))
@@ -278,7 +278,7 @@ def test_load_refused_while_pending(config):
 
 @pytest.mark.parametrize("saves", [True, False])
 @pytest.mark.parametrize("overwrite", [True, False])
-def test_overwrite_refused_while_pending(config, saves, overwrite):
+def test_create_backup_pendingRecovery_raises(config, saves, overwrite):
     #> Arrange
     target = config.backup_dir / "one"
     if saves:
@@ -293,7 +293,7 @@ def test_overwrite_refused_while_pending(config, saves, overwrite):
     assert contents(target) == before
 
 
-def test_staging_cleanup_is_narrow(config, recycle_bin):
+def test_clean_staging_mixedFolders_recyclesOnlyStagingFolders(config, recycle_bin):
     #> Arrange
     backups = config.backup_dir
     in_backups = write_saves(backups / STAGING, "staged")
@@ -321,7 +321,7 @@ def test_staging_cleanup_is_narrow(config, recycle_bin):
     assert (backups / ".tm-33333333").is_file()
 
 
-def test_staging_cleanup_leaves_links(tmp_path, config, recycle_bin):
+def test_clean_staging_linkedFolder_leavesIt(tmp_path, config, recycle_bin):
     #> Arrange
     elsewhere = write_saves(tmp_path / "elsewhere", "mine")
     config.backup_dir.mkdir()
@@ -336,7 +336,7 @@ def test_staging_cleanup_leaves_links(tmp_path, config, recycle_bin):
     assert read_saves(elsewhere)
 
 
-def test_staging_cleanup_without_a_recycle_bin_skips_and_says_so(config, monkeypatch):
+def test_clean_staging_noRecycleBin_skipsAndLogs(config, monkeypatch):
     #> Arrange
     no_bin(monkeypatch)
     folder = write_saves(config.backup_dir / STAGING, "staged")
@@ -351,7 +351,7 @@ def test_staging_cleanup_without_a_recycle_bin_skips_and_says_so(config, monkeyp
     assert STAGING in lines[0]
 
 
-def test_staging_cleanup_reports_a_failure_and_carries_on(config, monkeypatch):
+def test_clean_staging_oneFailedRecycle_logsAndContinues(config, monkeypatch):
     #> Arrange
     stuck = write_saves(config.backup_dir / STAGING, "staged")
     other = write_saves(config.backup_dir / ".tm-ffffffff", "staged")

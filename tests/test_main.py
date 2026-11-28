@@ -11,7 +11,7 @@ import textual
 from timemachine.__main__ import default_config_path, main
 
 
-def test_version(capsys):
+def test_main_versionFlag_printsVersion(capsys):
     #>> Act #>>> Assert
     with pytest.raises(SystemExit) as stop:
         main(["--version"])
@@ -19,7 +19,7 @@ def test_version(capsys):
     assert "2.0.0" in capsys.readouterr().out
 
 
-def test_config_lives_in_the_project_folder():
+def test_default_config_path_sourceCheckout_returnsProjectFolder():
     #>> Act
     config_path = default_config_path()
 
@@ -40,7 +40,7 @@ def run_main(tmp_path, packages: str):
     )
 
 
-def test_plain_python_can_run_main_py(tmp_path):
+def test_main_py_plainPython_runs(tmp_path):
     #> Arrange
     packages = Path(textual.__file__).parents[1]
     folders = [packages, packages / "win32", packages / "win32" / "lib"]
@@ -53,7 +53,7 @@ def test_plain_python_can_run_main_py(tmp_path):
     assert "2.0.0" in result.stdout
 
 
-def test_main_py_explains_a_missing_dependency(tmp_path):
+def test_main_py_missingDependency_explainsHowToStart(tmp_path):
     #>> Act
     result = run_main(tmp_path, "")
 

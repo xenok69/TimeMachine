@@ -31,7 +31,7 @@ def folder_names(config):
     return sorted(p.name for p in config.backup_dir.iterdir())
 
 
-def test_note_round_trip(config, one):
+def test_write_note_unicodeText_readsItBack(config, one):
     #>> Act
     notes.write_note(one, "Überlauf 100% ✓ 日本")
     note = notes.read_note(one)
@@ -45,7 +45,7 @@ def test_note_round_trip(config, one):
     ]
 
 
-def test_no_note_file_reads_as_empty(config, one):
+def test_read_note_noNoteFile_returnsEmpty(config, one):
     #>> Act
     note = notes.read_note(one)
 
@@ -54,7 +54,7 @@ def test_no_note_file_reads_as_empty(config, one):
     assert only(config).note == ""
 
 
-def test_empty_note_removes_the_file(one):
+def test_write_note_emptyNote_removesFile(one):
     #> Arrange
     notes.write_note(one, "x")
 
@@ -68,7 +68,7 @@ def test_empty_note_removes_the_file(one):
     notes.write_note(one, "")
 
 
-def test_note_is_cleaned():
+def test_clean_note_messyOrLongText_cleansOrRaises():
     #>> Act
     cleaned = notes.clean_note("  a\r\nb\nc  ")
 
@@ -86,7 +86,7 @@ def test_note_is_cleaned():
         notes.clean_note("x" * 201)
 
 
-def test_too_long_note_is_not_written(one):
+def test_write_note_tooLongNote_writesNothing(one):
     #>> Act #>>> Assert
     with pytest.raises(BackupError):
         notes.write_note(one, "x" * 201)
@@ -96,7 +96,7 @@ def test_too_long_note_is_not_written(one):
 @pytest.mark.parametrize(
     "content", ["[]", '{"note": 5}', "not json", "{}", '{"note": "\\ud800"}']
 )
-def test_wrong_shape_note_is_ignored(config, one, content):
+def test_list_backups_wrongShapeNote_warnsAndIgnoresIt(config, one, content):
     #> Arrange
     (one / "backup.json").write_text(content)
     warnings = []
@@ -110,7 +110,7 @@ def test_wrong_shape_note_is_ignored(config, one, content):
     assert (one / "backup.json").read_text() == content
 
 
-def test_note_that_cannot_be_opened_is_reported(config, one):
+def test_list_backups_unopenableNote_warns(config, one):
     #> Arrange
     (one / "backup.json").mkdir()
     warnings = []
@@ -122,7 +122,7 @@ def test_note_that_cannot_be_opened_is_reported(config, one):
     assert backup.note == "" and len(warnings) == 1
 
 
-def test_folder_with_only_a_note_is_not_a_backup(config):
+def test_list_backups_onlyANote_excludesFolder(config):
     #> Arrange
     folder = config.backup_dir / "notes only"
     folder.mkdir(parents=True)
@@ -135,7 +135,7 @@ def test_folder_with_only_a_note_is_not_a_backup(config):
     assert backups == []
 
 
-def test_rename(config, one):
+def test_edit_backup_newName_renamesFolder(config, one):
     #>> Act
     name = edit_backup(config, "one", " two ", "")
 
@@ -145,7 +145,7 @@ def test_rename(config, one):
     assert not (config.backup_dir / "two" / "backup.json").exists()
 
 
-def test_rename_and_note_together(config, one):
+def test_edit_backup_newNameAndNote_savesBoth(config, one):
     #>> Act
     edit_backup(config, "one", "two", " before the update ")
 
@@ -154,7 +154,7 @@ def test_rename_and_note_together(config, one):
     assert (backup.name, backup.note) == ("two", "before the update")
 
 
-def test_note_can_be_changed_and_cleared(config, one):
+def test_edit_backup_changedOrEmptyNote_updatesNote(config, one):
     #> Arrange
     edit_backup(config, "one", "one", "first")
 
@@ -172,7 +172,7 @@ def test_note_can_be_changed_and_cleared(config, one):
 
 
 @pytest.mark.parametrize("make_backup", [True, False])
-def test_rename_onto_an_existing_folder_raises(config, one, make_backup):
+def test_edit_backup_existingName_raises(config, one, make_backup):
     #> Arrange
     other = config.backup_dir / "two"
     if make_backup:
@@ -187,7 +187,7 @@ def test_rename_onto_an_existing_folder_raises(config, one, make_backup):
     assert not (one / "backup.json").exists()
 
 
-def test_case_only_rename(config, one):
+def test_edit_backup_caseOnlyChange_renamesFolder(config, one):
     #>> Act
     edit_backup(config, "one", "ONE", "")
 
@@ -196,7 +196,7 @@ def test_case_only_rename(config, one):
 
 
 @pytest.mark.parametrize("bad", ["", "a/b", "..\\up", "CON", "dot.", ".tm-x"])
-def test_rename_to_a_bad_name_raises(config, one, bad):
+def test_edit_backup_badName_raises(config, one, bad):
     #>> Act #>>> Assert
     with pytest.raises(BackupError):
         edit_backup(config, "one", bad, "note")
@@ -204,7 +204,7 @@ def test_rename_to_a_bad_name_raises(config, one, bad):
     assert not (one / "backup.json").exists()
 
 
-def test_too_long_note_stops_the_rename(config, one):
+def test_edit_backup_tooLongNote_raisesWithoutRenaming(config, one):
     #>> Act #>>> Assert
     with pytest.raises(BackupError, match="200"):
         edit_backup(config, "one", "two", "x" * 201)
@@ -212,14 +212,14 @@ def test_too_long_note_stops_the_rename(config, one):
 
 
 @pytest.mark.parametrize("new", ["pre-restore mine", "PRE-Restore mine"])
-def test_rename_cannot_add_the_safety_prefix(config, one, new):
+def test_edit_backup_safetyPrefix_raises(config, one, new):
     #>> Act #>>> Assert
     with pytest.raises(BackupError, match="pre-restore"):
         edit_backup(config, "one", new, "")
     assert folder_names(config) == ["one"]
 
 
-def test_renaming_a_safety_backup_makes_it_yours(config):
+def test_edit_backup_renamedSafetyBackup_dropsSafetyMark(config):
     #> Arrange
     write_saves(config.backup_dir / SAFETY, "old")
 
@@ -230,7 +230,7 @@ def test_renaming_a_safety_backup_makes_it_yours(config):
     assert not only(config).is_safety
 
 
-def test_safety_backup_takes_a_note_without_a_rename(config):
+def test_edit_backup_noteOnSafetyBackup_savesNote(config):
     #> Arrange
     write_saves(config.backup_dir / SAFETY, "old")
 
@@ -248,7 +248,7 @@ def test_safety_backup_takes_a_note_without_a_rename(config):
     assert loaded
 
 
-def test_edit_without_note_change_keeps_unreadable_file(config, one):
+def test_edit_backup_unchangedUnreadableNote_keepsFile(config, one):
     #> Arrange
     (one / "backup.json").write_text("not json")
 
@@ -259,7 +259,7 @@ def test_edit_without_note_change_keeps_unreadable_file(config, one):
     assert (config.backup_dir / "two" / "backup.json").read_text() == "not json"
 
 
-def test_new_note_replaces_unreadable_file(config, one):
+def test_edit_backup_newNoteOverUnreadableFile_replacesIt(config, one):
     #> Arrange
     (one / "backup.json").write_text("not json")
 
@@ -270,7 +270,7 @@ def test_new_note_replaces_unreadable_file(config, one):
     assert only(config).note == "fresh"
 
 
-def test_rename_keeps_a_long_hand_written_note(config, one):
+def test_edit_backup_unchangedLongNote_keepsFile(config, one):
     #> Arrange
     content = '{"note": "' + "x" * 300 + '"}'
     (one / "backup.json").write_text(content)
@@ -282,7 +282,7 @@ def test_rename_keeps_a_long_hand_written_note(config, one):
     assert (config.backup_dir / "two" / "backup.json").read_text() == content
 
 
-def test_interrupted_backup_is_not_renamed(config, one):
+def test_edit_backup_interruptedBackup_raises(config, one):
     #> Arrange
     (one / "CCGameManager.dat.tm-prev").write_text("previous")
 
@@ -292,7 +292,7 @@ def test_interrupted_backup_is_not_renamed(config, one):
     assert folder_names(config) == ["one"]
 
 
-def test_note_that_cannot_be_saved_is_reported(config, one):
+def test_edit_backup_unsavableNote_raisesAfterRename(config, one):
     #> Arrange
     (one / "backup.json").mkdir()
 
@@ -304,21 +304,21 @@ def test_note_that_cannot_be_saved_is_reported(config, one):
     assert {p.name for p in renamed.iterdir()} - set(ALL_FILES) == {"backup.json"}
 
 
-def test_edit_of_an_unknown_backup_raises(config, one):
+def test_edit_backup_unknownBackup_raises(config, one):
     #>> Act #>>> Assert
     with pytest.raises(BackupError):
         edit_backup(config, "nope", "two", "")
 
 
 @pytest.mark.parametrize("name", ["pre-restore mine", "  Pre-Restore mine"])
-def test_create_rejects_safety_prefix(config, name):
+def test_create_backup_safetyPrefix_raises(config, name):
     #>> Act #>>> Assert
     with pytest.raises(BackupError, match="pre-restore"):
         create_backup(config, name)
     assert not config.backup_dir.exists()
 
 
-def test_overwrite_keeps_the_note(config, one):
+def test_create_backup_overwrite_keepsNote(config, one):
     #> Arrange
     notes.write_note(one, "keep me")
 
@@ -329,7 +329,7 @@ def test_overwrite_keeps_the_note(config, one):
     assert only(config).note == "keep me"
 
 
-def test_delete_removes_the_note_and_the_folder(config, one, recycle_bin):
+def test_delete_backup_note_removesNoteAndFolder(config, one, recycle_bin):
     #> Arrange
     notes.write_note(one, "bye")
 
@@ -342,7 +342,7 @@ def test_delete_removes_the_note_and_the_folder(config, one, recycle_bin):
     assert (recycle_bin / "one" / "backup.json").exists()
 
 
-def test_delete_recycles_the_note_when_the_folder_stays(config, one, recycle_bin):
+def test_delete_backup_noteAndUnrelatedFile_recyclesNoteKeepsFolder(config, one, recycle_bin):
     #> Arrange
     notes.write_note(one, "bye")
     (one / "mine.txt").write_text("x")
@@ -358,7 +358,7 @@ def test_delete_recycles_the_note_when_the_folder_stays(config, one, recycle_bin
     assert seen[-1] == (5, 5)
 
 
-def test_delete_leaves_a_folder_called_like_the_note(config, one):
+def test_delete_backup_folderNamedLikeNote_keepsIt(config, one):
     #> Arrange
     (one / "backup.json").mkdir()
 
@@ -370,7 +370,7 @@ def test_delete_leaves_a_folder_called_like_the_note(config, one):
     assert (one / "backup.json").is_dir()
 
 
-def test_rename_without_a_note_leaves_the_file_alone(config, one):
+def test_edit_backup_noNoteArgument_keepsNote(config, one):
     #> Arrange
     notes.write_note(one, "mine")
 

@@ -36,7 +36,7 @@ def after_each_read(monkeypatch, action):
     monkeypatch.setattr(hashlib, "file_digest", digest)
 
 
-def test_identical_backup_matches(config):
+def test_current_backups_identicalBackup_returnsIt(config):
     #> Arrange
     copy_game(config, "same")
     write_saves(config.backup_dir / "other", "old")
@@ -49,7 +49,7 @@ def test_identical_backup_matches(config):
 
 
 @pytest.mark.parametrize("changed", SAVE_FILES)
-def test_one_changed_save_file_does_not_match(config, changed):
+def test_current_backups_oneChangedSaveFile_excludesBackup(config, changed):
     #> Arrange
     folder = copy_game(config, "one")
     content = (folder / changed).read_bytes()
@@ -63,7 +63,7 @@ def test_one_changed_save_file_does_not_match(config, changed):
 
 
 @pytest.mark.parametrize("music", ["different", None])
-def test_music_library_is_ignored(config, music):
+def test_current_backups_differentMusicLibrary_stillMatches(config, music):
     #> Arrange
     folder = copy_game(config, "one")
     if music is None:
@@ -79,7 +79,7 @@ def test_music_library_is_ignored(config, music):
 
 
 @pytest.mark.parametrize("side", ["game", "backup"])
-def test_platformer_save_on_one_side_only_does_not_match(config, side):
+def test_current_backups_platformerSaveOnOneSide_excludesBackup(config, side):
     #> Arrange
     folder = copy_game(config, "one")
     where = config.game_dir if side == "game" else folder
@@ -92,7 +92,7 @@ def test_platformer_save_on_one_side_only_does_not_match(config, side):
     assert result == set()
 
 
-def test_same_platformer_save_matches(config):
+def test_current_backups_samePlatformerSave_returnsBackup(config):
     #> Arrange
     (config.game_dir / PLATFORMER).write_text("platformer")
     copy_game(config, "one", USUAL_FILES + (PLATFORMER,))
@@ -104,7 +104,7 @@ def test_same_platformer_save_matches(config):
     assert result == {"one"}
 
 
-def test_empty_platformer_save_counts_as_absent(config):
+def test_current_backups_emptyPlatformerSave_treatsAsAbsent(config):
     #> Arrange
     folder = copy_game(config, "one")
     (folder / PLATFORMER).touch()
@@ -116,7 +116,7 @@ def test_empty_platformer_save_counts_as_absent(config):
     assert result == {"one"}
 
 
-def test_incomplete_never_matches(config):
+def test_current_backups_incompleteBackup_excludesIt(config):
     #> Arrange
     copy_game(config, "pre-restore partial", SAVE_FILES[:3])
     (config.game_dir / SAVE_FILES[3]).unlink()
@@ -128,7 +128,7 @@ def test_incomplete_never_matches(config):
     assert result == set()
 
 
-def test_backup_emptied_since_the_listing_does_not_match(config):
+def test_current_backups_backupEmptiedAfterListing_excludesIt(config):
     #> Arrange
     folder = copy_game(config, "one")
     (config.game_dir / SAVE_FILES[0]).write_bytes(b"")
@@ -142,7 +142,7 @@ def test_backup_emptied_since_the_listing_does_not_match(config):
     assert result == set()
 
 
-def test_read_error_excludes_only_that_backup(config, monkeypatch):
+def test_current_backups_unreadableBackup_excludesOnlyThatOne(config, monkeypatch):
     #> Arrange
     copy_game(config, "good")
     bad = copy_game(config, "bad")
@@ -163,7 +163,7 @@ def test_read_error_excludes_only_that_backup(config, monkeypatch):
     assert result == {"good"}
 
 
-def test_unreadable_game_file_matches_nothing(config, monkeypatch):
+def test_current_backups_unreadableGameFile_returnsEmpty(config, monkeypatch):
     #> Arrange
     copy_game(config, "one")
     listed = list_backups(config)
@@ -183,7 +183,7 @@ def test_unreadable_game_file_matches_nothing(config, monkeypatch):
     assert result == set()
 
 
-def test_removed_backup_does_not_raise(config):
+def test_current_backups_removedBackup_returnsEmpty(config):
     #> Arrange
     folder = copy_game(config, "one")
     listed = list_backups(config)
@@ -198,7 +198,7 @@ def test_removed_backup_does_not_raise(config):
     assert result == set()
 
 
-def test_game_files_are_hashed_once_under_the_lock(config, monkeypatch):
+def test_current_backups_severalBackups_hashesGameFilesOnce(config, monkeypatch):
     #> Arrange
     copy_game(config, "one")
     copy_game(config, "two")
@@ -219,7 +219,7 @@ def test_game_files_are_hashed_once_under_the_lock(config, monkeypatch):
     assert not compare.FILE_LOCK.locked()
 
 
-def test_game_saved_during_the_comparison_matches_nothing(config, monkeypatch):
+def test_current_backups_gameSavedMidway_returnsEmpty(config, monkeypatch):
     #> Arrange
     copy_game(config, "one")
 
@@ -236,7 +236,7 @@ def test_game_saved_during_the_comparison_matches_nothing(config, monkeypatch):
     assert result == set()
 
 
-def test_backup_changed_after_it_was_read_is_not_marked(config, monkeypatch):
+def test_current_backups_backupChangedAfterRead_excludesIt(config, monkeypatch):
     #> Arrange
     first = copy_game(config, "one")
     second = copy_game(config, "two")
@@ -257,7 +257,7 @@ def test_backup_changed_after_it_was_read_is_not_marked(config, monkeypatch):
     assert result == {seen[1].name}
 
 
-def test_stop_ends_the_comparison_without_reading(config, monkeypatch):
+def test_current_backups_stopRequested_readsNothing(config, monkeypatch):
     #> Arrange
     copy_game(config, "one")
     read = []

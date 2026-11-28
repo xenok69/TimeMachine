@@ -28,7 +28,7 @@ def registry(monkeypatch):
     return values
 
 
-def test_fixed_drive_with_default_settings_has_a_recycle_bin(registry, tmp_path):
+def test_supports_recycle_bin_defaultFixedDrive_returnsTrue(registry, tmp_path):
     #>> Act
     supported = real_supports_recycle_bin(tmp_path)
 
@@ -37,7 +37,7 @@ def test_fixed_drive_with_default_settings_has_a_recycle_bin(registry, tmp_path)
 
 
 @pytest.mark.parametrize("drive_type", [0, 1, 2, 4, 5, 6])
-def test_only_fixed_drives_have_a_recycle_bin(registry, monkeypatch, tmp_path, drive_type):
+def test_supports_recycle_bin_otherDriveType_returnsFalse(registry, monkeypatch, tmp_path, drive_type):
     #> Arrange
     monkeypatch.setattr(trash, "_volume", lambda path: (drive_type, GUID))
 
@@ -48,7 +48,7 @@ def test_only_fixed_drives_have_a_recycle_bin(registry, monkeypatch, tmp_path, d
     assert supported is False
 
 
-def test_link_or_mapped_drive_leading_to_a_share(registry, monkeypatch, tmp_path):
+def test_supports_recycle_bin_pathLeadingToShare_returnsFalse(registry, monkeypatch, tmp_path):
     #> Arrange
     monkeypatch.setattr(trash.os.path, "realpath", lambda path: r"\\server\share\x")
 
@@ -60,7 +60,7 @@ def test_link_or_mapped_drive_leading_to_a_share(registry, monkeypatch, tmp_path
 
 
 @pytest.mark.parametrize("function", ["_volume", "_registry_value"])
-def test_what_cannot_be_checked_is_refused(registry, monkeypatch, tmp_path, function):
+def test_supports_recycle_bin_failedCheck_returnsFalse(registry, monkeypatch, tmp_path, function):
     #> Arrange
     def broken(*args):
         raise OSError("denied")
@@ -74,7 +74,7 @@ def test_what_cannot_be_checked_is_refused(registry, monkeypatch, tmp_path, func
     assert supported is False
 
 
-def test_recycle_bin_turned_off_for_the_drive(registry, tmp_path):
+def test_supports_recycle_bin_turnedOffForDrive_returnsFalse(registry, tmp_path):
     #> Arrange
     registry[GUID, "NukeOnDelete"] = 1
 
@@ -85,7 +85,7 @@ def test_recycle_bin_turned_off_for_the_drive(registry, tmp_path):
     assert supported is False
 
 
-def test_recycle_bin_turned_off_by_policy(registry, tmp_path):
+def test_supports_recycle_bin_turnedOffByPolicy_returnsFalse(registry, tmp_path):
     #> Arrange
     registry[r"Policies\Explorer", "NoRecycleFiles"] = 1
 
@@ -97,7 +97,7 @@ def test_recycle_bin_turned_off_by_policy(registry, tmp_path):
 
 
 @pytest.mark.parametrize("extra, fits", [(0, True), (1, False)])
-def test_item_larger_than_the_recycle_bin(registry, tmp_path, extra, fits):
+def test_supports_recycle_bin_itemNearSizeLimit_checksItFits(registry, tmp_path, extra, fits):
     #> Arrange
     registry[GUID, "MaxCapacity"] = 1
     folder = tmp_path / "item"
@@ -112,7 +112,7 @@ def test_item_larger_than_the_recycle_bin(registry, tmp_path, extra, fits):
     assert supported is fits
 
 
-def test_real_volume_lookup(tmp_path):
+def test_volume_realPath_returnsDriveTypeAndGuid(tmp_path):
     #>> Act
     drive_type, guid = trash._volume(str(tmp_path))
 
@@ -121,7 +121,7 @@ def test_real_volume_lookup(tmp_path):
     assert guid.startswith("{") and guid.endswith("}")
 
 
-def test_real_registry_lookup_of_a_missing_value():
+def test_registry_value_missingValue_returnsNone():
     #> Arrange
     import winreg
 
@@ -134,7 +134,7 @@ def test_real_registry_lookup_of_a_missing_value():
     assert value is None
 
 
-def test_uses_the_shell_interface_with_our_check():
+def test_send2trash_windows_usesOurSink():
     #>> Act
     module = real_send2trash.__module__
 
@@ -149,7 +149,7 @@ def test_uses_the_shell_interface_with_our_check():
 
 
 @pytest.mark.parametrize("flags, allowed", [(0x282, True), (0x202, False), (0x2, False)])
-def test_sink_only_allows_recycling(flags, allowed):
+def test_PreDeleteItem_deleteFlags_allowsOnlyRecycling(flags, allowed):
     #> Arrange
     sink = trash.RecycleOnlySink()
     if allowed:
@@ -165,7 +165,7 @@ def test_sink_only_allows_recycling(flags, allowed):
 
 
 @pytest.mark.parametrize("is_folder", [False, True])
-def test_sink_stops_a_permanent_delete(tmp_path, is_folder):
+def test_PerformOperations_permanentDelete_keepsFile(tmp_path, is_folder):
     #> Arrange
     target = tmp_path / "doomed"
     if is_folder:

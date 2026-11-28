@@ -7,13 +7,14 @@ import threading
 from pathlib import Path
 
 import pytest
-from textual.widgets import Button, Checkbox, DataTable, Input, Label
+from textual.color import Color
+from textual.widgets import Button, Checkbox, DataTable, Input, Label, Select
 
 from conftest import read_saves, write_saves
 from timemachine.core import compare, trash
 from timemachine.core.backups import ALL_FILES, SAVE_FILES, list_backups
 from timemachine.core.config import Config, load_config, save_config
-from timemachine.core.settings import Filters, save_filters
+from timemachine.core.settings import Filters, load_theme, save_filters, save_theme
 from timemachine.ui.app import TimeMachineApp
 from timemachine.ui.modals import (
     ConfirmScreen,
@@ -66,7 +67,7 @@ def names(app):
     return [key.value for key in app.query_one("#backup-table", DataTable).rows]
 
 @pytest.mark.parametrize("size", SIZES)
-async def test_create_backup(app, config, size):
+async def test_create_validName_savesBackup(app, config, size):
     async with app.run_test(size=size) as pilot:
         #> Arrange
         app.query_one("#name-input", Input).value = "first"
@@ -80,7 +81,7 @@ async def test_create_backup(app, config, size):
         assert "created" in log_text(app)
         assert app.query_one("#progress").percentage == 1
 
-async def test_blank_name_uses_the_date(app, config):
+async def test_create_blankName_usesDate(app, config):
     async with app.run_test(size=(110, 34)) as pilot:
         #> Arrange
         app.query_one("#name-input", Input).focus()
@@ -93,7 +94,7 @@ async def test_blank_name_uses_the_date(app, config):
         [folder] = config.backup_dir.iterdir()
         assert folder.name[:2] == "20"
 
-async def test_bad_name_is_reported(app, config):
+async def test_create_badName_reportsError(app, config):
     async with app.run_test(size=(110, 34)) as pilot:
         #> Arrange
         app.query_one("#name-input", Input).value = "."
@@ -107,7 +108,7 @@ async def test_bad_name_is_reported(app, config):
         assert not config.backup_dir.exists()
 
 @pytest.mark.parametrize("button, tag", [("#cancel", "old"), ("#confirm", "live")])
-async def test_overwrite_asks_first(app, config, button, tag):
+async def test_create_existingName_asksBeforeOverwriting(app, config, button, tag):
     #> Arrange
     write_saves(config.backup_dir / "first", "old")
     async with app.run_test(size=(110, 34)) as pilot:
@@ -122,7 +123,7 @@ async def test_overwrite_asks_first(app, config, button, tag):
         #>>> Assert
         assert (config.backup_dir / "first" / "musiclibrary.dat").read_text().startswith(tag)
 
-async def test_backups_view_lists_names_literally(app, config):
+async def test_backups_view_markupInName_showsItLiterally(app, config):
     #> Arrange
     write_saves(config.backup_dir / "[red]odd[bold]", "old")
     async with app.run_test(size=(110, 34)) as pilot:
@@ -135,7 +136,7 @@ async def test_backups_view_lists_names_literally(app, config):
         table = app.query_one("#backup-table", DataTable)
         assert str(table.get_cell_at((0, 0))) == "[red]odd[bold]"
 
-async def test_load_needs_yes(app, config):
+async def test_load_confirmDialog_requiresYes(app, config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     live = read_saves(config.game_dir)
@@ -165,7 +166,7 @@ async def test_load_needs_yes(app, config):
         assert names(app) == ["one"]
         assert hidden(app) == "1 hidden by filters"
 
-async def test_escape_cancels_load(app, config):
+async def test_load_escapeKey_cancels(app, config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     live = read_saves(config.game_dir)
@@ -181,7 +182,7 @@ async def test_escape_cancels_load(app, config):
         assert read_saves(config.game_dir) == live
         assert names(app) == ["one"]
 
-async def test_running_game_is_warned_about(app, config):
+async def test_load_runningGame_warns(app, config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     app.game_check = lambda: True
@@ -193,7 +194,7 @@ async def test_running_game_is_warned_about(app, config):
         #>>> Assert
         assert "running" in screen.message
 
-async def test_incomplete_backup_cannot_be_loaded(app, config):
+async def test_load_incompleteBackup_staysDisabled(app, config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old", ("CCGameManager.dat",))
     async with app.run_test(size=(110, 34)) as pilot:
@@ -211,7 +212,7 @@ async def test_incomplete_backup_cannot_be_loaded(app, config):
         #>>> Assert
         assert not isinstance(app.screen, ConfirmScreen)
 
-async def test_delete_selected(app, config, recycle_bin):
+async def test_delete_selectedBackup_recyclesIt(app, config, recycle_bin):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     async with app.run_test(size=(110, 34)) as pilot:
@@ -231,7 +232,7 @@ async def test_delete_selected(app, config, recycle_bin):
         assert app.query_one("#delete", Button).disabled
         assert (recycle_bin / "one").is_dir()
 
-async def test_delete_without_a_recycle_bin_reports_it(app, config, monkeypatch):
+async def test_delete_noRecycleBin_reportsAndKeepsBackup(app, config, monkeypatch):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     monkeypatch.setattr(trash, "supports_recycle_bin", lambda path: False)
@@ -248,7 +249,7 @@ async def test_delete_without_a_recycle_bin_reports_it(app, config, monkeypatch)
         assert "Recycle Bin" in app.history[-1]
 
 @pytest.mark.parametrize("size", SIZES)
-async def test_delete_all_needs_yes(app, config, size):
+async def test_delete_all_confirmDialog_requiresYes(app, config, size):
     #> Arrange
     write_saves(config.backup_dir / "one", "a")
     write_saves(config.backup_dir / "two", "b")
@@ -271,7 +272,7 @@ async def test_delete_all_needs_yes(app, config, size):
         assert list(config.backup_dir.iterdir()) == []
 
 @pytest.mark.parametrize("button, persisted", [("#apply", False), ("#save", True)])
-async def test_change_directory(app, config, tmp_path, button, persisted):
+async def test_change_directory_newBackupFolder_appliesAndMaybeSaves(app, config, tmp_path, button, persisted):
     #> Arrange
     new = tmp_path / "elsewhere"
     async with app.run_test(size=(110, 34)) as pilot:
@@ -286,7 +287,7 @@ async def test_change_directory(app, config, tmp_path, button, persisted):
         assert app.config == Config(config.game_dir, new)
         assert load_config(app.config_path)[0] == (app.config if persisted else config)
 
-async def test_relative_directory_is_rejected(app, config):
+async def test_change_directory_relativePath_rejectsIt(app, config):
     async with app.run_test(size=(110, 34)) as pilot:
         #> Arrange
         await pilot.press("f3")
@@ -299,7 +300,7 @@ async def test_relative_directory_is_rejected(app, config):
         #>>> Assert
         assert app.config == config
 
-async def test_missing_game_folder_is_not_fatal(tmp_path):
+async def test_startup_missingGameFolder_reportsAndKeepsRunning(tmp_path):
     #> Arrange
     path = tmp_path / "config.ini"
     save_config(path, Config(tmp_path / "nope", tmp_path / "backups"))
@@ -317,7 +318,7 @@ async def test_missing_game_folder_is_not_fatal(tmp_path):
         #>>> Assert
         assert "Game folder not found" in log_text(app)
 
-async def test_quit_is_blocked_while_copying(app, config, monkeypatch):
+async def test_quit_whileCopying_staysOpen(app, config, monkeypatch):
     #> Arrange
     from timemachine.ui import app as app_module
 
@@ -337,7 +338,7 @@ async def test_quit_is_blocked_while_copying(app, config, monkeypatch):
         await finished(pilot)
 
 @pytest.mark.parametrize("key, view", [("f1", "create"), ("f2", "backups"), ("f3", "settings"), ("f4", "about")])
-async def test_function_keys_switch_views(app, key, view):
+async def test_action_view_functionKey_switchesView(app, key, view):
     async with app.run_test(size=(80, 24)) as pilot:
         #>> Act
         await pilot.press(key)
@@ -347,7 +348,7 @@ async def test_function_keys_switch_views(app, key, view):
         assert app.query_one("#views").current == view
 
 @pytest.mark.parametrize("size", SIZES)
-async def test_backup_table_fits_the_window(app, config, show_safety, size):
+async def test_backups_view_longName_fitsWindow(app, config, show_safety, size):
     #> Arrange
     long_name = "pre-restore 2026-11-25 23_03_58 and some more words"
     write_saves(config.backup_dir / long_name, "old")
@@ -360,18 +361,18 @@ async def test_backup_table_fits_the_window(app, config, show_safety, size):
         table = app.query_one("#backup-table", DataTable)
         assert table.virtual_size.width <= table.size.width
         assert names(app) == [long_name]
-        assert long_name in str(app.query_one("#details").render())
 
-async def test_default_theme_is_catppuccin_mocha(app):
+async def test_startup_noSavedTheme_usesOnyx(app):
     async with app.run_test() as pilot:
         #>> Act
         await pilot.pause()
 
         #>>> Assert
-        assert app.theme == "catppuccin-mocha"
-        assert "timemachine" in app.available_themes
+        assert app.theme == "onyx"
+        assert app.query_one("#theme-select", Select).value == "onyx"
+        assert load_theme(app.settings_path) is None
 
-async def test_status_and_log_colours_follow_the_theme(app, config, show_safety):
+async def test_theme_style_statusAndLog_usesThemeColours(app, config, show_safety):
     #> Arrange
     write_saves(config.backup_dir / "pre-restore x", "old")
     async with app.run_test(size=(110, 34)) as pilot:
@@ -382,7 +383,8 @@ async def test_status_and_log_colours_follow_the_theme(app, config, show_safety)
         #>>> Assert
         table = app.query_one("#backup-table", DataTable)
         colour = table.get_cell_at((0, 3)).style.color.name
-        assert colour.lower() == app.current_theme.secondary.lower()
+        secondary = Color.parse(app.theme_variables["secondary"]).rich_color.name
+        assert colour == secondary
 
         #>> Act
         app.write_log("fine", "success")
@@ -390,11 +392,12 @@ async def test_status_and_log_colours_follow_the_theme(app, config, show_safety)
 
         #>>> Assert
         line = app.query_one("#log").lines[-1]
-        colours = {s.style.color.name.lower() for s in line if s.style and s.style.color}
-        assert app.current_theme.success.lower() in colours
+        colours = {s.style.color.name for s in line if s.style and s.style.color}
+        success = Color.parse(app.theme_variables["success"]).rich_color.name
+        assert success in colours
 
 @pytest.mark.parametrize("size", [(80, 24), (100, 30)])
-async def test_incomplete_safety_backup_can_be_loaded(app, config, show_safety, size):
+async def test_load_incompleteSafetyBackup_loadsIt(app, config, show_safety, size):
     #> Arrange
     saved = tuple(n for n in SAVE_FILES if n != "CCLocalLevels2.dat")
     write_saves(config.backup_dir / "pre-restore x", "old", saved)
@@ -432,7 +435,7 @@ async def test_incomplete_safety_backup_can_be_loaded(app, config, show_safety, 
 
 @pytest.mark.parametrize("size", [(80, 24), (100, 30)])
 @pytest.mark.parametrize("button, tag", [("#cancel", "live"), ("#confirm", "old")])
-async def test_load_rechecks_for_running_game(app, config, size, button, tag):
+async def test_load_gameStartedMidway_warnsAgain(app, config, size, button, tag):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     live = read_saves(config.game_dir)
@@ -470,7 +473,7 @@ async def test_load_rechecks_for_running_game(app, config, size, button, tag):
 
 @pytest.mark.parametrize("size", [(80, 24), (100, 30)])
 @pytest.mark.parametrize("button, made", [("#cancel", False), ("#confirm", True)])
-async def test_create_warns_when_game_runs(app, config, size, button, made):
+async def test_create_runningGame_asksFirst(app, config, size, button, made):
     #> Arrange
     app.game_check = lambda: True
     async with app.run_test(size=size) as pilot:
@@ -492,7 +495,7 @@ async def test_create_warns_when_game_runs(app, config, size, button, made):
         #>>> Assert
         assert (config.backup_dir / "first").exists() == made
 
-async def test_create_asks_about_the_game_after_overwriting(app, config):
+async def test_create_overwriteWithRunningGame_asksBothQuestions(app, config):
     #> Arrange
     write_saves(config.backup_dir / "first", "old")
     app.game_check = lambda: True
@@ -539,7 +542,7 @@ async def resolved(pilot):
     await until(pilot, idle)
 
 @pytest.mark.parametrize("size", [(80, 24), (100, 30)])
-async def test_recovery_popup_restores_at_startup(app, config, size):
+async def test_recovery_interruptedGameFolder_restoresAtStartup(app, config, size):
     #> Arrange
     for name in ALL_FILES:
         (config.game_dir / f"{name}.tm-prev").write_text(f"before:{name}")
@@ -572,7 +575,7 @@ async def test_recovery_popup_restores_at_startup(app, config, size):
         assert not (config.game_dir / PREV).exists()
 
 @pytest.mark.parametrize("size", [(80, 24), (100, 30)])
-async def test_recovery_popup_keeps_each_folder_in_turn(app, config, recycle_bin, size):
+async def test_recovery_severalFolders_asksForEachInTurn(app, config, recycle_bin, size):
     #> Arrange
     (config.game_dir / PREV).write_text("game")
     folder = write_saves(config.backup_dir / "one", "old")
@@ -595,7 +598,7 @@ async def test_recovery_popup_keeps_each_folder_in_turn(app, config, recycle_bin
         assert not (folder / PREV).exists()
         assert len(list(recycle_bin.iterdir())) == 2
 
-async def test_escaped_recovery_refuses_a_load_until_refresh(app, config):
+async def test_recovery_escapedPopup_refusesLoadUntilRefresh(app, config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     (config.game_dir / PREV).write_text("before")
@@ -625,7 +628,7 @@ async def test_escaped_recovery_refuses_a_load_until_refresh(app, config):
         await recovery_popup(pilot)
 
 
-async def test_recovery_is_checked_after_a_folder_change(app, tmp_path):
+async def test_recovery_changedFolder_checksAgain(app, tmp_path):
     #> Arrange
     new = tmp_path / "elsewhere"
     write_saves(new / "one", "old")
@@ -642,7 +645,7 @@ async def test_recovery_is_checked_after_a_folder_change(app, tmp_path):
         assert "one" in dialog_text(screen)
 
 
-async def test_recovery_is_not_checked_while_busy(app, config):
+async def test_check_recovery_busyApp_doesNothing(app, config):
     async with app.run_test(size=(110, 34)) as pilot:
         #> Arrange
         await resolved(pilot)
@@ -665,7 +668,7 @@ async def resolved_checks(pilot):
     await until(pilot, lambda: all(w.is_finished for w in pilot.app.workers))
 
 
-async def test_leftover_staging_folder_is_recycled_at_startup(app, config, recycle_bin):
+async def test_startup_leftoverStagingFolder_recyclesIt(app, config, recycle_bin):
     #> Arrange
     write_saves(config.backup_dir / ".tm-0a1b2c3d", "staged")
     async with app.run_test(size=(110, 34)) as pilot:
@@ -678,7 +681,7 @@ async def test_leftover_staging_folder_is_recycled_at_startup(app, config, recyc
 
 
 @pytest.mark.parametrize("button, tag", [("#cancel", "live"), ("#confirm", "before")])
-async def test_restore_asks_when_the_game_runs(app, config, button, tag):
+async def test_recovery_runningGame_asksBeforeRestoring(app, config, button, tag):
     #> Arrange
     (config.game_dir / PREV).write_text("before:CCGameManager.dat")
     app.game_check = lambda: True
@@ -711,7 +714,7 @@ def details(app) -> str:
 
 
 @pytest.mark.parametrize("size", [(80, 24), (100, 30)])
-async def test_edit_renames_and_shows_the_note(app, config, size):
+async def test_edit_newNameAndNote_renamesAndShowsNote(app, config, size):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     async with app.run_test(size=size) as pilot:
@@ -731,10 +734,11 @@ async def test_edit_renames_and_shows_the_note(app, config, size):
 
         #>>> Assert
         assert names(app) == ["two"]
-        assert "[red]before the update" in details(app)
+        table = app.query_one("#backup-table", DataTable)
+        assert str(table.get_row("two")[4]) == "[red]before the update"
 
 
-async def test_escape_cancels_edit(app, config):
+async def test_edit_escapeKey_cancels(app, config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     async with app.run_test(size=(80, 24)) as pilot:
@@ -752,7 +756,7 @@ async def test_escape_cancels_edit(app, config):
 
 
 @pytest.mark.parametrize("size", [(80, 24), (100, 30)])
-async def test_edit_of_a_safety_backup_warns(app, config, show_safety, size):
+async def test_edit_safetyBackup_warns(app, config, show_safety, size):
     #> Arrange
     write_saves(config.backup_dir / "pre-restore x", "old")
     async with app.run_test(size=size) as pilot:
@@ -776,7 +780,7 @@ async def test_edit_of_a_safety_backup_warns(app, config, show_safety, size):
         assert names(app) == ["mine"]
 
 
-async def test_rejected_edit_is_reported(app, config):
+async def test_edit_badName_reportsError(app, config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     async with app.run_test(size=(80, 24)) as pilot:
@@ -794,7 +798,7 @@ async def test_rejected_edit_is_reported(app, config):
         assert names(app) == ["one"]
 
 
-async def test_unreadable_note_is_logged(app, config):
+async def test_backups_view_unreadableNote_logsIt(app, config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     (config.backup_dir / "one" / "backup.json").write_text("not json")
@@ -808,7 +812,7 @@ async def test_unreadable_note_is_logged(app, config):
         assert "note" in log_text(app)
 
 
-async def test_create_with_the_safety_prefix_asks_nothing(app, config):
+async def test_create_safetyPrefix_rejectsWithoutAsking(app, config):
     #> Arrange
     write_saves(config.backup_dir / "pre-restore x", "old")
     async with app.run_test(size=(80, 24)) as pilot:
@@ -824,7 +828,7 @@ async def test_create_with_the_safety_prefix_asks_nothing(app, config):
 
 
 @pytest.mark.parametrize("size", [(80, 24), (100, 30)])
-async def test_backup_buttons_fit_the_panel(app, config, size):
+async def test_backups_view_smallTerminal_fitsButtons(app, config, size):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     async with app.run_test(size=size) as pilot:
@@ -844,7 +848,7 @@ async def test_backup_buttons_fit_the_panel(app, config, size):
 @pytest.mark.parametrize(
     "listed", ["not json", '{"note": "old"}'], ids=["unreadable", "outdated"]
 )
-async def test_rename_keeps_a_note_changed_since_the_listing(app, config, listed):
+async def test_edit_noteChangedAfterListing_keepsIt(app, config, listed):
     #> Arrange
     note = config.backup_dir / "one" / "backup.json"
     write_saves(note.parent, "old")
@@ -877,7 +881,7 @@ async def filters_dialog(pilot):
     return pilot.app.screen
 
 
-async def test_safety_backups_are_hidden_by_default(app, config):
+async def test_filters_defaults_hideSafetyBackups(app, config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     write_saves(config.backup_dir / "pre-restore x", "old")
@@ -901,7 +905,7 @@ async def test_safety_backups_are_hidden_by_default(app, config):
         assert hidden(app) == "1 hidden by filters"
 
 
-async def test_nothing_hidden_says_nothing(app, config):
+async def test_filters_nothingHidden_showsNoCount(app, config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     async with app.run_test(size=(80, 24)) as pilot:
@@ -913,7 +917,7 @@ async def test_nothing_hidden_says_nothing(app, config):
         assert hidden(app) == ""
 
 
-async def test_all_hidden_is_not_called_empty(app, config):
+async def test_filters_allHidden_doesNotCallListEmpty(app, config):
     #> Arrange
     write_saves(config.backup_dir / "pre-restore x", "old")
     async with app.run_test(size=(80, 24)) as pilot:
@@ -933,7 +937,7 @@ async def test_all_hidden_is_not_called_empty(app, config):
 
 
 @pytest.mark.parametrize("size", [(80, 24), (100, 30)])
-async def test_delete_all_includes_hidden_backups(app, config, size):
+async def test_delete_all_hiddenBackups_includesThem(app, config, size):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     write_saves(config.backup_dir / "pre-restore x", "old")
@@ -957,7 +961,7 @@ async def test_delete_all_includes_hidden_backups(app, config, size):
         assert hidden(app) == ""
 
 
-async def test_delete_all_with_nothing_hidden_does_not_mention_it(app, config):
+async def test_delete_all_nothingHidden_omitsHiddenNote(app, config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     async with app.run_test(size=(80, 24)) as pilot:
@@ -971,7 +975,7 @@ async def test_delete_all_with_nothing_hidden_does_not_mention_it(app, config):
 
 
 @pytest.mark.parametrize("size", [(80, 24), (100, 30)])
-async def test_filter_choice_persists(app, config, size):
+async def test_filters_savedChoice_persists(app, config, size):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     write_saves(config.backup_dir / "pre-restore x", "old")
@@ -1012,7 +1016,7 @@ async def test_filter_choice_persists(app, config, size):
 
 
 @pytest.mark.parametrize("close", ["escape", "cancel"])
-async def test_cancelled_filters_change_nothing(app, config, close):
+async def test_filters_cancelledDialog_changesNothing(app, config, close):
     #> Arrange
     write_saves(config.backup_dir / "pre-restore x", "old")
     async with app.run_test(size=(80, 24)) as pilot:
@@ -1032,7 +1036,7 @@ async def test_cancelled_filters_change_nothing(app, config, close):
         assert not app.config_path.with_name("settings.json").exists()
 
 
-async def test_failed_filter_save_is_reported(app, config):
+async def test_filters_failedSave_reportsAndStillApplies(app, config):
     #> Arrange
     write_saves(config.backup_dir / "pre-restore x", "old")
     path = app.config_path.with_name("settings.json")
@@ -1062,7 +1066,7 @@ async def save_safety_filter(app):
 
 
 @pytest.mark.parametrize("name", ["settings.json", "Settings.JSON"])
-async def test_filters_never_replace_a_config_of_the_same_name(tmp_path, config, name):
+async def test_save_filters_configNamedSettings_keepsConfig(tmp_path, config, name):
     #> Arrange
     path = tmp_path / name
     save_config(path, config)
@@ -1085,7 +1089,7 @@ async def test_filters_never_replace_a_config_of_the_same_name(tmp_path, config,
         assert again.filters == Filters(safety=True)
 
 
-async def test_filters_never_replace_a_config_linked_to_the_settings_file(app, config):
+async def test_save_filters_configLinkedToSettings_keepsConfig(app, config):
     #> Arrange
     os.link(app.config_path, app.config_path.with_name("settings.json"))
     before = app.config_path.read_bytes()
@@ -1098,7 +1102,7 @@ async def test_filters_never_replace_a_config_linked_to_the_settings_file(app, c
     assert load_config(app.config_path) == (config, None)
 
 
-async def test_a_three_digit_hidden_count_is_not_cut_off(app, config):
+async def test_filters_hundredHidden_showsFullCount(app, config):
     #> Arrange
     for number in range(100):
         write_saves(config.backup_dir / f"pre-restore {number}", "old", SAVE_FILES[:1])
@@ -1193,7 +1197,7 @@ def marked(monkeypatch) -> list[set[str]]:
 
 
 @pytest.mark.parametrize("size", [(80, 24), (100, 30)])
-async def test_matching_backup_is_marked_current(app, config, size):
+async def test_compare_matchingBackup_marksCurrent(app, config, size):
     #> Arrange
     long = "a long backup name that has to be cut short to fit the table"
     copy_game(config, long)
@@ -1209,7 +1213,7 @@ async def test_matching_backup_is_marked_current(app, config, size):
         assert table.virtual_size.width <= table.size.width
 
 
-async def test_current_mark_survives_a_resize_and_goes_with_a_new_list(app, config):
+async def test_compare_resizeThenNewList_keepsThenClearsMark(app, config):
     #> Arrange
     copy_game(config, "same")
     async with app.run_test(size=(80, 24)) as pilot:
@@ -1230,7 +1234,7 @@ async def test_current_mark_survives_a_resize_and_goes_with_a_new_list(app, conf
         assert statuses(app) == {"same": "ok"}
 
 
-async def test_loading_moves_the_current_mark(app, config):
+async def test_compare_loadedBackup_movesMark(app, config):
     #> Arrange
     write_saves(config.backup_dir / "old one", "old")
     copy_game(config, "was current")
@@ -1249,7 +1253,7 @@ async def test_loading_moves_the_current_mark(app, config):
         assert statuses(app)["was current"] == "ok"
 
 
-async def test_operation_waits_for_comparison(app, config):
+async def test_load_runningComparison_waitsForIt(app, config):
     #> Arrange
     write_saves(config.backup_dir / "one", "old")
     live = read_saves(config.game_dir)
@@ -1273,7 +1277,7 @@ async def test_operation_waits_for_comparison(app, config):
         assert read_saves(config.game_dir)["CCGameManager.dat"] == "old:CCGameManager.dat"
 
 
-async def test_rename_waits_for_a_file_the_comparison_has_open(app, config, monkeypatch):
+async def test_edit_fileOpenInComparison_waitsForIt(app, config, monkeypatch):
     #> Arrange
     folder = copy_game(config, "one")
     held = HeldRead(monkeypatch, folder)
@@ -1304,7 +1308,7 @@ async def test_rename_waits_for_a_file_the_comparison_has_open(app, config, monk
         assert statuses(app) == {"two": "current"}
 
 
-async def test_cleanup_runs_while_a_file_is_being_compared(
+async def test_cleanup_runningComparison_stillRuns(
     app, config, recycle_bin, monkeypatch
 ):
     #> Arrange
@@ -1326,7 +1330,7 @@ async def test_cleanup_runs_while_a_file_is_being_compared(
         await compared(pilot)
 
 
-async def test_comparison_can_finish_behind_a_popup(app, config, monkeypatch):
+async def test_compare_openPopup_stillMarks(app, config, monkeypatch):
     #> Arrange
     held = HeldRead(monkeypatch, copy_game(config, "one"))
     async with app.run_test(size=(80, 24)) as pilot:
@@ -1347,7 +1351,7 @@ async def test_comparison_can_finish_behind_a_popup(app, config, monkeypatch):
         assert statuses(app) == {"one": "current"}
 
 
-async def test_a_comparison_overtaken_by_an_operation_marks_nothing(
+async def test_compare_overtakenByOperation_marksNothing(
     app, config, monkeypatch, marked
 ):
     #> Arrange
@@ -1375,7 +1379,7 @@ async def test_a_comparison_overtaken_by_an_operation_marks_nothing(
         assert all("was current" not in found for found in marked)
 
 
-async def test_comparison_for_an_old_folder_is_ignored(
+async def test_compare_oldFolder_ignoresResult(
     app, config, tmp_path, monkeypatch, marked
 ):
     #> Arrange
@@ -1401,3 +1405,57 @@ async def test_comparison_for_an_old_folder_is_ignored(
         #>>> Assert
         assert statuses(app) == {"one": "ok"}
         assert all("one" not in found for found in marked)
+
+
+@pytest.mark.parametrize("saved, used", [("nord", "nord"), ("no such theme", "onyx")])
+async def test_startup_savedTheme_usesItOrDefault(app, saved, used):
+    #> Arrange
+    save_theme(app.config_path.with_name("settings.json"), saved)
+
+    async with app.run_test() as pilot:
+        #>> Act
+        await pilot.pause()
+
+        #>>> Assert
+        assert app.theme == used
+        assert app.query_one("#theme-select", Select).value == used
+        assert load_theme(app.settings_path) == saved
+
+
+async def test_theme_select_pickedTheme_appliesAndSaves(app):
+    async with app.run_test(size=(80, 24)) as pilot:
+        #> Arrange
+        await pilot.press("f3")
+
+        #>> Act
+        app.query_one("#theme-select", Select).value = "nord"
+        await pilot.pause()
+
+        #>>> Assert
+        assert app.theme == "nord"
+        assert load_theme(app.settings_path) == "nord"
+
+
+async def test_theme_themeChangedElsewhere_savesNothing(app):
+    async with app.run_test() as pilot:
+        #>> Act
+        app.theme = "nord"
+        await pilot.pause()
+
+        #>>> Assert
+        assert load_theme(app.settings_path) is None
+
+
+async def test_theme_select_failedSave_reportsAndStillApplies(app):
+    #> Arrange
+    app.config_path.with_name("settings.json").mkdir()
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.press("f3")
+
+        #>> Act
+        app.query_one("#theme-select", Select).value = "nord"
+        await pilot.pause()
+
+        #>>> Assert
+        assert app.theme == "nord"
+        assert "Could not save" in log_text(app)

@@ -43,7 +43,12 @@ Version >2.0.0 is a complete revamp of <1.4 build and managed by **xenok1**.
 A fan project, not affiliated with RobTop Games.
 https://timemachine4gd.straw.page
 
-## Changelog - What's new in 2.0
+## Changelog
+
+### What's new in 2.1.0
+- Auto updating
+
+### What's new in 2.0.0
 - UI Revamp
 - Browse, load and delete individual backups
 - CCPlatformerSave.dat is backed up too

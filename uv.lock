@@ -273,7 +273,7 @@ wheels = [
 
 [[package]]
 name = "timemachine"
-version = "2.0.0"
+version = "2.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "pywin32", marker = "sys_platform == 'win32'" },

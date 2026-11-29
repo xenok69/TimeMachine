@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from timemachine.core import trash
+from timemachine.core import trash, updates
 from timemachine.core.backups import SAVE_FILES
 from timemachine.core.config import Config
 
@@ -22,7 +22,13 @@ def write_saves(folder: Path, tag: str, names=USUAL_FILES) -> Path:
 def read_saves(folder: Path) -> dict[str, str]:
     return {n: (folder / n).read_text() for n in USUAL_FILES if (folder / n).exists()}
 
-# Replaces the real Recycle Bin; returns the folder that receives the files
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch) -> None:
+    def offline(*args, **kwargs):
+        raise OSError("offline")
+
+    monkeypatch.setattr(updates, "urlopen", offline)
+
 @pytest.fixture(autouse=True)
 def recycle_bin(tmp_path: Path, monkeypatch) -> Path:
     bin_dir = tmp_path / "bin"

@@ -25,7 +25,12 @@ but have been unreliable for many players since >2.2.
 Time Machine keeps local copies of your data
 which you can load at any given time.
 
----
+## Updates
+
+At startup, Time Machine asks GitHub whether a newer release exists and offers
+to open the download page. Nothing is downloaded or installed for you.
+It also warns you if your version is ahead of the latest release.
+This is its only network request, and you can turn it off in Settings (F3).
 
 ## Credits
 
@@ -37,8 +42,6 @@ Version >2.0.0 is a complete revamp of <1.4 build and managed by **xenok1**.
 A fan project, not affiliated with RobTop Games.
 
 **Original [home page](https://timemachine4gd.straw.page) of the old project.**
-
----
 
 ## Installing
 

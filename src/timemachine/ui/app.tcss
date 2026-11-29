@@ -132,7 +132,7 @@ Screen {
     width: 1fr;
 }
 
-ConfirmScreen, EditScreen, FiltersScreen, RecoveryScreen {
+ConfirmScreen, EditScreen, FiltersScreen, RecoveryScreen, UpdateScreen {
     align: center middle;
     background: $background 70%;
 }

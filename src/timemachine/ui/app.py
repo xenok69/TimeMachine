@@ -1,7 +1,10 @@
 ﻿"""Main application: layout, navigation and running operations."""
 
 import asyncio
+import contextlib
 import datetime
+import threading
+import webbrowser
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -16,7 +19,7 @@ from textual.widgets.option_list import Option
 from textual.worker import Worker, get_current_worker
 
 from .. import __version__
-from ..core import compare
+from ..core import compare, updates
 from ..core.backups import (
     Backup,
     BackupError,
@@ -53,7 +56,13 @@ from ..core.settings import (
     save_filters,
     settings_path,
 )
-from .modals import ConfirmScreen, EditScreen, FiltersScreen, RecoveryScreen
+from .modals import (
+    ConfirmScreen,
+    EditScreen,
+    FiltersScreen,
+    RecoveryScreen,
+    UpdateScreen,
+)
 from .panels import AboutPanel, BackupsPanel, CreatePanel, SettingsPanel
 from .styles import theme_style
 from .theme import THEME
@@ -136,6 +145,39 @@ class TimeMachineApp(App):
         self._config_changed()
         self.action_view("create")
         self.query_one("#menu").focus()
+        if self.config.check_updates:
+            self.check_update()
+
+    @work(group="update")
+    async def check_update(self) -> None:
+        loop = asyncio.get_running_loop()
+        found = loop.create_future()
+
+        def ask() -> None:
+            release = updates.different_release(__version__)
+            #>> RuntimeError: the app has closed in the meantime
+            with contextlib.suppress(RuntimeError):
+                loop.call_soon_threadsafe(lambda: found.done() or found.set_result(release))
+
+        #>> A daemon thread, so a slow network never delays quitting
+        threading.Thread(target=ask, daemon=True).start()
+        release = await found
+        if release is None:
+            return
+        latest, newer = release
+        if newer:
+            self.write_log(f"Time Machine {latest} is available: {updates.LATEST_PAGE}")
+        else:
+            self.write_log(
+                f"This version ({__version__}) is ahead of the latest release ({latest}).",
+                "warning",
+            )
+        #>> Never cover another dialog or a running operation
+        while self.busy or self.recovering or len(self.screen_stack) > 1:
+            await asyncio.sleep(0.2)
+        if await self.push_screen_wait(UpdateScreen(latest, __version__, newer)):
+            if not webbrowser.open(updates.LATEST_PAGE):
+                self.report(f"Could not open a browser. Visit {updates.LATEST_PAGE}")
 
     def write_log(self, message: str, level: str = "info") -> None:
         self.history.append(message)

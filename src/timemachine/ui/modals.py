@@ -147,6 +147,53 @@ class FiltersScreen(ModalScreen[Filters | None]):
     def action_cancel(self) -> None:
         self.dismiss(None)
 
+#>> Result: True to open the download page
+class UpdateScreen(ModalScreen[bool]):
+    BINDINGS = [Binding("escape", "later", "Later")]
+
+    def __init__(self, latest: str, current: str, newer: bool) -> None:
+        super().__init__()
+        self.latest = latest
+        self.current = current
+        self.newer = newer
+
+    def compose(self) -> ComposeResult:
+        if self.newer:
+            title = "Update available"
+            message = f"Time Machine {self.latest} is available. You have {self.current}."
+            dismiss_label = "Later"
+        else:
+            title = "Slow down buddy!"
+            message = (
+                f"You have {self.current}, but the latest release is {self.latest}.\n"
+                "Please make sure this copy came from the releases page."
+            )
+            dismiss_label = "OK"
+        with VerticalScroll(id="dialog") as dialog:
+            dialog.border_title = title
+            yield Label(
+                f"{message}\nYou can turn this check off in Settings (F3).",
+                id="message",
+                markup=False,
+            )
+            with Horizontal(classes="buttons"):
+                yield Button(dismiss_label, id="later", compact=True)
+                yield Button(
+                    "Open download page",
+                    id="download",
+                    variant="success" if self.newer else "warning",
+                    compact=True,
+                )
+
+    def on_mount(self) -> None:
+        self.query_one("#later").focus()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        self.dismiss(event.button.id == "download")
+
+    def action_later(self) -> None:
+        self.dismiss(False)
+
 #>> Result: "restore" or "keep" (the button id), or None to decide later
 class RecoveryScreen(ModalScreen[str | None]):
     BINDINGS = [Binding("escape", "later", "Later")]

@@ -1,4 +1,4 @@
-﻿"""Loads and saves the folders and the theme in config.ini."""
+﻿"""Loads and saves the settings in config.ini."""
 
 import configparser
 import locale
@@ -8,6 +8,7 @@ from pathlib import Path
 
 SECTION = "directories"
 APPEARANCE = "appearance"
+UPDATES = "updates"
 DEFAULT_THEME = "onyx"
 
 @dataclass(frozen=True)
@@ -15,6 +16,7 @@ class Config:
     game_dir: Path
     backup_dir: Path
     theme: str = DEFAULT_THEME
+    check_updates: bool = True
 
 def default_config() -> Config:
     local = os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local"
@@ -30,6 +32,7 @@ def save_config(path: Path, config: Config) -> None:
         "save_to": str(config.backup_dir),
     }
     parser[APPEARANCE] = {"theme": config.theme}
+    parser[UPDATES] = {"check_at_startup": str(config.check_updates).lower()}
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as file:
         parser.write(file)
@@ -64,4 +67,7 @@ def _parse(raw: bytes) -> Config:
     if not game or not backups:
         raise ValueError("empty directory")
     theme = parser.get(APPEARANCE, "theme", fallback="").strip()
-    return Config(Path(game), Path(backups), theme or DEFAULT_THEME)
+    check = parser.get(UPDATES, "check_at_startup", fallback="").strip().lower()
+    return Config(
+        Path(game), Path(backups), theme or DEFAULT_THEME, check_updates=check != "false"
+    )

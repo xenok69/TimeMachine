@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -11,12 +12,16 @@ import textual
 from timemachine.__main__ import default_config_path, main
 
 
+ROOT = Path(__file__).resolve().parents[1]
+VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8-sig"))["project"]["version"]
+
+
 def test_main_versionFlag_printsVersion(capsys):
     #>> Act #>>> Assert
     with pytest.raises(SystemExit) as stop:
         main(["--version"])
     assert stop.value.code == 0
-    assert "2.0.0" in capsys.readouterr().out
+    assert VERSION in capsys.readouterr().out
 
 
 def test_default_config_path_sourceCheckout_returnsProjectFolder():
@@ -25,9 +30,6 @@ def test_default_config_path_sourceCheckout_returnsProjectFolder():
 
     #>>> Assert
     assert (config_path.parent / "pyproject.toml").is_file()
-
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def run_main(tmp_path, packages: str):
@@ -50,7 +52,7 @@ def test_main_py_plainPython_runs(tmp_path):
 
     #>>> Assert
     assert result.returncode == 0, result.stderr
-    assert "2.0.0" in result.stdout
+    assert VERSION in result.stdout
 
 
 def test_main_py_missingDependency_explainsHowToStart(tmp_path):

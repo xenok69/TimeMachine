@@ -5,7 +5,7 @@ from pathlib import Path
 from textual.app import ComposeResult
 from textual.containers import Horizontal, VerticalScroll
 from textual.message import Message
-from textual.widgets import Button, Input, Label, Select, Static
+from textual.widgets import Button, Checkbox, Input, Label, Select, Static
 
 from ...core.config import DEFAULT_THEME, Config
 
@@ -36,6 +36,10 @@ class SettingsPanel(VerticalScroll):
         yield Input(id="game-input", compact=True, select_on_focus=False)
         yield Label("Backup folder", classes="spaced")
         yield Input(id="backup-input", compact=True, select_on_focus=False)
+        yield Static(
+            "Use full paths. A new backup folder is created with your first backup.",
+            classes="hint",
+        )
         yield Label("Theme", classes="spaced")
         yield Select.from_values(
             sorted(self.app.available_themes),
@@ -44,20 +48,19 @@ class SettingsPanel(VerticalScroll):
             allow_blank=False,
             compact=True,
         )
+        yield Label("Updates", classes="spaced")
+        yield Checkbox("Check at startup", True, id="update-check", compact=True)
         with Horizontal(classes="buttons"):
             yield Button("Save to config.ini", id="save", variant="success", compact=True)
             yield Button("Use for this session", id="apply", compact=True)
             yield Button("Reset", id="reset", compact=True)
-        yield Static(
-            "Use full paths. A new backup folder is created with your first backup.",
-            classes="hint",
-        )
 
     def show_config(self, config: Config) -> None:
         self._current = config
         self.query_one("#game-input", Input).value = str(config.game_dir)
         self.query_one("#backup-input", Input).value = str(config.backup_dir)
         self.query_one("#theme-select", Select).value = config.theme
+        self.query_one("#update-check", Checkbox).value = config.check_updates
 
     def _submit(self, persist: bool) -> None:
         game = parse_directory(self.query_one("#game-input", Input).value)
@@ -68,7 +71,8 @@ class SettingsPanel(VerticalScroll):
             )
             return
         theme = self.query_one("#theme-select", Select).value
-        self.post_message(self.Changed(Config(game, backups, theme), persist))
+        check_updates = self.query_one("#update-check", Checkbox).value
+        self.post_message(self.Changed(Config(game, backups, theme, check_updates), persist))
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         event.stop()

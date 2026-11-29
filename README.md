@@ -10,7 +10,7 @@
         <img src="https://img.shields.io/github/commit-activity/t/xenok69/TimeMachine?style=for-the-badge&labelColor=8FD99A&color=8FD99A&logo=github&logoColor=1E1E1E&label=commits&v=2" alt="Total commits"/>
     </a>
     <a href="https://github.com/xenok69/TimeMachine/releases">
-        <img src="https://img.shields.io/github/releases/t/xenok69/TimeMachine?style=for-the-badge&labelColor=8FD99A&color=8FD99A&logo=wakatime&logoColor=1E1E1E&label=releases&v=2" alt="Total commits"/>
+        <img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.github.com%2Frepos%2Fxenok69%2FTimeMachine%2Freleases%3Fper_page%3D100&query=%24.length&label=releases&style=for-the-badge&labelColor=8FD99A&color=8FD99A&logo=wakatime&logoColor=1E1E1E" alt="Release count"/>
     </a>
 </p>
 

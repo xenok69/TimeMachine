@@ -4,9 +4,9 @@ from textual.theme import Theme
 
 THEME = Theme(
     name="onyx",
-    primary="#ff6868",
-    secondary="#7f3434",
-    accent="#ff6868",
+    primary="#ffffff",
+    secondary="#676767",
+    accent="#6895ff",
     foreground="#e0e0e0",
     background="#0f0f0f",
     surface="#1e1e1e",

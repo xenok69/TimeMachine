@@ -9,6 +9,9 @@
     <a href="https://github.com/xenok69/TimeMachine/commits">
         <img src="https://img.shields.io/github/commit-activity/t/xenok69/TimeMachine?style=for-the-badge&labelColor=8FD99A&color=8FD99A&logo=github&logoColor=1E1E1E&label=commits&v=2" alt="Total commits"/>
     </a>
+    <a href="https://github.com/xenok69/TimeMachine/releases">
+        <img src="https://img.shields.io/github/commit-activity/t/xenok69/TimeMachine?style=for-the-badge&labelColor=8FD99A&color=8FD99A&logo=wakatime&logoColor=1E1E1E&label=releases&v=2" alt="Total commits"/>
+    </a>
 </p>
 
 # Time Machine
@@ -22,6 +25,8 @@ but have been unreliable for many players since >2.2.
 Time Machine keeps local copies of your data
 which you can load at any given time.
 
+---
+
 ## Credits
 
 The original Time Machine was build and managed by Lazlo Orpington (**358lazlo**)
@@ -32,6 +37,8 @@ Version >2.0.0 is a complete revamp of <1.4 build and managed by **xenok1**.
 A fan project, not affiliated with RobTop Games.
 
 **Original [home page](https://timemachine4gd.straw.page) of the old project.**
+
+---
 
 ## Installing
 
@@ -44,6 +51,8 @@ A fan project, not affiliated with RobTop Games.
 1. Download the latest .exe version from [releases](https://github.com/xenok69/TimeMachine/releases/).
 2. Open it and enjoy <3
 
+---
+
 ### From source
 
 #### Using 'uv'
@@ -51,8 +60,6 @@ A fan project, not affiliated with RobTop Games.
 1. To build the main project from source, download the entire repo
 2. Make sure [uv](https://docs.astral.sh/uv/getting-started/installation/) is installed.
 3. Open the repo in a terminal and run `uv run timemachine`.
-
----
 
 #### Normal Python
 

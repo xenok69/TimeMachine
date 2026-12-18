@@ -25,6 +25,7 @@ from ..core.backups import (
     BackupError,
     Progress,
     backup_exists,
+    check_game_files,
     create_backup,
     delete_all_backups,
     delete_backup,
@@ -204,8 +205,30 @@ class TimeMachineApp(App):
                 "You can change the folder in Settings (F3).",
                 "warning",
             )
+        else:
+            self.log_game_files(self.config.game_dir)
         self.refresh_backups()
         self.check_recovery()
+
+    def log_game_files(self, folder: Path) -> None:
+        found, required, optional = check_game_files(folder)
+        if found:
+            self.write_log(f"Found game files: {', '.join(found)}")
+        if required:
+            self.write_log(f"Game files not found in {folder}: {', '.join(required)}", "warning")
+        if optional:
+            self.write_log(
+                f"Newer game files not found (platformer saves / music library): "
+                f"{', '.join(optional)}",
+                "warning",
+            )
+
+    def on_settings_panel_game_folder_edited(self, event: SettingsPanel.GameFolderEdited) -> None:
+        if not event.path.is_dir():
+            self.write_log(f"Game folder not found: {event.path}", "warning")
+        else:
+            self.write_log(f"Checking game folder: {event.path}")
+            self.log_game_files(event.path)
 
     def refresh_backups(self) -> None:
         try:

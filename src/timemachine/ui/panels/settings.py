@@ -22,6 +22,11 @@ class SettingsPanel(VerticalScroll):
             self.config = config
             self.persist = persist
 
+    class GameFolderEdited(Message):
+        def __init__(self, path: Path) -> None:
+            super().__init__()
+            self.path = path
+
     class Rejected(Message):
         def __init__(self, reason: str) -> None:
             super().__init__()
@@ -30,6 +35,7 @@ class SettingsPanel(VerticalScroll):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self._current: Config | None = None
+        self._checked: Path | None = None
 
     def compose(self) -> ComposeResult:
         yield Label("Geometry Dash save folder")
@@ -57,6 +63,7 @@ class SettingsPanel(VerticalScroll):
 
     def show_config(self, config: Config) -> None:
         self._current = config
+        self._checked = config.game_dir
         self.query_one("#game-input", Input).value = str(config.game_dir)
         self.query_one("#backup-input", Input).value = str(config.backup_dir)
         self.query_one("#theme-select", Select).value = config.theme
@@ -84,3 +91,11 @@ class SettingsPanel(VerticalScroll):
     def on_input_submitted(self, event: Input.Submitted) -> None:
         event.stop()
         self._submit(persist=False)
+    def on_descendant_blur(self, event) -> None:
+        #>> Check the typed game folder once the text box is left
+        if getattr(event.widget, "id", None) != "game-input":
+            return
+        path = parse_directory(event.widget.value)
+        if path is not None and path != self._checked:
+            self._checked = path
+            self.post_message(self.GameFolderEdited(path))

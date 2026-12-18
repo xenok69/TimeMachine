@@ -24,6 +24,20 @@ OPTIONAL_FILES = ("musiclibrary.dat", "CCPlatformerSave.dat")
 ALL_FILES = SAVE_FILES + OPTIONAL_FILES
 SAFETY_PREFIX = "pre-restore "
 
+
+def check_game_files(game_dir: Path) -> tuple[list[str], list[str], list[str]]:
+    found, required, optional = [], [], []
+    for name in ALL_FILES:
+        try:
+            exists = (game_dir / name).is_file()
+        except OSError:
+            exists = False
+        if exists:
+            found.append(name)
+        else:
+            (required if name in SAVE_FILES else optional).append(name)
+    return found, required, optional
+
 _DROPPED_WHEN_GONE = ("CCPlatformerSave.dat",)
 _TEMP_PREFIX = ".tm-"
 _INVALID_CHARS = '<>:"/\\|?*'

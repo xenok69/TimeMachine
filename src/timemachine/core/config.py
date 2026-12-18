@@ -3,6 +3,7 @@
 import configparser
 import locale
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,9 +20,18 @@ class Config:
     check_updates: bool = True
 
 def default_config() -> Config:
-    local = os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local"
+    if sys.platform.startswith("linux"):
+        #>> Steam (Proton) keeps a fake AppData inside the game's compatdata prefix
+        game_dir = (
+            Path.home() / ".local" / "share" / "Steam" / "steamapps" / "compatdata"
+            / "322170" / "pfx" / "drive_c" / "users" / "steamuser"
+            / "AppData" / "Local" / "GeometryDash"
+        )
+    else:
+        local = os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local"
+        game_dir = Path(local) / "GeometryDash"
     return Config(
-        game_dir=Path(local) / "GeometryDash",
+        game_dir=game_dir,
         backup_dir=Path.home() / "Documents" / "Local GD Backups",
     )
 
